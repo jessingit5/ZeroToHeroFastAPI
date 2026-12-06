@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FastAPI Field Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800;900&family=Red+Hat+Text:ital,wght@0,400;0,500;0,700;1,400&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, casual and confident, like a friend who already shipped this stuff
+   IDEA a transit line: 14 stations from plain Python to a deployed app, and a request riding through a server
+   PICTURE a live request simulator: send a request, watch it pass or get bounced at Uvicorn, router, auth, Pydantic, DB
+   COLOUR oxford blue #0b1f4b band, white panels, magenta #e0115f for errors and "you are here", teal #009485 for 2xx and done
+   TYPE Red Hat Display for titles, Red Hat Text for reading, Red Hat Mono for code
+   LAYOUT laptop: line map sidebar + chapter column; phone: station strip on top, chapter below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#081029);--ink:light-dark(#0b1f4b,#e7ecf8);--soft:light-dark(#4a5a80,#a7b3d3);--panel:light-dark(#f2f5fb,#0f1a3d);--line:light-dark(#d9e0ee,#223163);--band:#0b1f4b;--acc:light-dark(#e0115f,#ff4f8f);--ok:light-dark(#00826f,#2fd3bd);--okbg:light-dark(#e3f6f2,#0b2b33);--accbg:light-dark(#fde7ef,#33102a);--code:#0a1230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+code,pre,kbd{font-family:"Red Hat Mono",ui-monospace,monospace}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px max(3vw,16px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 19px/1 "Red Hat Display",sans-serif;letter-spacing:-.01em}
+.brand svg{flex:none}
+.top nav{display:flex;gap:4px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.top nav a{text-decoration:none;padding:9px 12px;border-radius:8px;font-weight:500;font-size:15px}
+.top nav a:hover,.top nav a[aria-current]{background:rgba(255,255,255,.12)}
+.meter{display:flex;align-items:center;gap:8px;font-size:14px;color:#c9d3ee;white-space:nowrap}
+.meter i{display:block;width:90px;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+.meter b{display:block;height:100%;background:#2fd3bd;width:0;transition:width .4s}
+</style>
+<header class="top">
+  <a class="brand" href="#home" aria-label="FastAPI Field Guide home">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#e0115f"/><path d="M16.5 5 9 17h6l-1.5 8L21 13h-6z" fill="#fff"/></svg>
+    FastAPI Field Guide
+  </a>
+  <nav>
+    <a href="#home" data-nav="home">Map</a>
+    <a href="#cheat" data-nav="cheat">Cheat sheet</a>
+    <span class="meter" title="Chapters marked done"><i><b id="meterbar"></b></i><span id="metertxt">0 of 14</span></span>
+  </nav>
+</header>
+
+<style>
+.shell{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.shell{grid-template-columns:290px minmax(0,1fr)}}
+.side{border-right:1px solid var(--line);background:var(--panel)}
+@media(min-width:980px){.side>div{position:sticky;top:60px;max-height:calc(100vh - 60px);overflow-y:auto;padding:22px 18px 30px}}
+.part{font:700 13px/1.3 "Red Hat Display",sans-serif;color:var(--soft);margin:18px 0 6px 6px}
+.part:first-child{margin-top:0}
+.stn{display:flex;align-items:center;gap:12px;text-decoration:none;padding:7px 8px;border-radius:10px;position:relative;font-size:15px;line-height:1.3}
+.stn::before{content:"";position:absolute;left:21px;top:-6px;bottom:-6px;width:4px;background:var(--line);z-index:0}
+.stn .dot{flex:none;width:30px;height:30px;border-radius:50%;background:var(--bg);border:3px solid var(--line);display:grid;place-items:center;font:700 12px/1 "Red Hat Display",sans-serif;z-index:1;color:var(--soft)}
+.stn:hover{background:color-mix(in srgb,var(--line) 45%,transparent)}
+.stn.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.stn.here .dot{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 4px var(--accbg)}
+.stn.here{font-weight:700}
+@media(max-width:979px){
+ .side{border-right:0;border-bottom:1px solid var(--line)}
+ .side>div{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;scroll-snap-type:x proximity}
+ .part{display:none}
+ .stn{flex:none;padding:6px 10px 6px 6px;background:var(--bg);border:1px solid var(--line);scroll-snap-align:start}
+ .stn::before{display:none}
+ .stn .dot{width:26px;height:26px}
+ .stn span.t{white-space:nowrap}
+}
+main{min-height:70vh}
+.view[hidden]{display:none}
+</style>
+<div class="shell">
+<aside class="side" aria-label="Chapters"><div id="sidenav"></div></aside>
+<main>
+
+<!-- ================= HOME ================= -->
+<style>
+.hero{background:var(--band);color:#fff;padding:clamp(28px,4vw,56px) max(4vw,16px) clamp(30px,4vw,52px)}
+.hero h1{font-size:clamp(34px,5vw,54px);font-weight:900;max-width:16ch}
+.hero p.lead{font-size:clamp(17px,1.6vw,19px);color:#c9d3ee;max-width:62ch;margin:14px 0 0}
+.sim{margin-top:28px;background:#0e2560;border-radius:18px;padding:clamp(16px,2.4vw,28px);border:1px solid #1f3a80}
+.sim h2{font-size:20px;font-weight:700;color:#fff}
+.sim .sub{color:#aebbe0;font-size:15px;margin:4px 0 0}
+.track{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:26px 0 8px}
+.track::before{content:"";position:absolute;left:7%;right:7%;top:23px;height:6px;border-radius:6px;background:#203d86}
+.st{position:relative;text-align:center;padding:0 2px;z-index:1}
+.st .ring{width:52px;height:52px;margin:0 auto;border-radius:50%;background:#0b1f4b;border:4px solid #2a4797;display:grid;place-items:center;transition:background .25s,border-color .25s,transform .25s}
+.st .ring svg{width:24px;height:24px;stroke:#aebbe0;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st b{display:block;font:700 15px/1.2 "Red Hat Display",sans-serif;margin-top:10px}
+.st small{display:block;color:#aebbe0;font-size:13px;line-height:1.3;margin-top:2px}
+.st.pass .ring{background:#00826f;border-color:#2fd3bd}
+.st.pass .ring svg,.st.fail .ring svg{stroke:#fff}
+.st.fail .ring{background:#e0115f;border-color:#ff7fab;transform:scale(1.1)}
+.st.idle{opacity:.45}
+.pkt{position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.18),0 0 18px #fff;top:17px;left:0;z-index:2;transition:left .38s ease,top .38s ease;pointer-events:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.ctl button{background:#16306f;border:1px solid #2e4c9a;color:#fff;border-radius:10px;padding:10px 14px;min-height:44px;font-size:15px;text-align:left}
+.ctl button:hover{background:#1d3b85}
+.ctl button[aria-pressed=true]{background:#fff;color:#0b1f4b;border-color:#fff}
+.ctl code{font-size:13px;opacity:.85}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;margin-top:18px;background:#0b1f4b;border-radius:14px;padding:16px 18px;border-left:6px solid #2fd3bd}
+.verdict.bad{border-left-color:#ff4f8f}
+.verdict .code{font:900 clamp(40px,6vw,60px)/1 "Red Hat Display",sans-serif;color:#2fd3bd;grid-row:span 2}
+.verdict.bad .code{color:#ff4f8f}
+.verdict h3{font-size:19px;color:#fff}
+.verdict p{margin:0;color:#c9d3ee;font-size:15px}
+.verdict a{color:#fff;font-weight:700}
+@media(max-width:620px){
+ .track{grid-template-columns:minmax(0,1fr);gap:10px;margin-left:4px}
+ .track::before{left:23px;right:auto;top:20px;bottom:20px;width:6px;height:auto}
+ .st{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:14px;text-align:left;align-items:center}
+ .st .ring{margin:0;grid-row:span 2}
+ .st b{margin-top:0;align-self:end}
+ .st small{align-self:start}
+ .verdict{grid-template-columns:minmax(0,1fr)}
+ .verdict .code{grid-row:auto}
+}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.band h2{font-size:clamp(28px,3.4vw,38px);font-weight:800}
+.band>p{max-width:66ch;color:var(--soft)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px;margin-top:20px}
+.how div{background:var(--panel);border-radius:14px;padding:18px 20px}
+.how h3{font-size:18px;margin-bottom:6px}
+.how p{margin:0;font-size:15.5px;color:var(--soft)}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:16px;margin-top:22px}
+.lane{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--bg)}
+.lane h3{font-size:17px;color:var(--soft);font-weight:700;margin-bottom:10px}
+.lane a{display:flex;gap:12px;align-items:flex-start;text-decoration:none;padding:10px;border-radius:10px}
+.lane a:hover{background:var(--panel)}
+.lane .n{flex:none;font:900 26px/1 "Red Hat Display",sans-serif;color:var(--acc);width:38px}
+.lane a.done .n{color:var(--ok)}
+.lane strong{display:block;font-family:"Red Hat Display",sans-serif;font-size:17px;line-height:1.25}
+.lane span.d{display:block;font-size:14px;color:var(--soft);line-height:1.4;margin-top:2px}
+.continue{display:inline-flex;align-items:center;gap:10px;margin-top:22px;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;padding:13px 20px;border-radius:12px;min-height:48px}
+</style>
+<section class="view" id="v-home">
+  <div class="hero">
+    <h1>Learn FastAPI by riding a request through it</h1>
+    <p class="lead">Your whole Udemy course, boiled down. 14 stops, from plain Python to a live app on Render. Every stop has the one idea that matters, copy-ready code, a quick quiz and hands-on drills.</p>
+    <div class="sim" aria-label="Request simulator">
+      <h2>Request simulator</h2>
+      <p class="sub">Pick a request. Watch where it passes and where FastAPI bounces it. This is the mental model for the whole course.</p>
+      <div class="track" id="track">
+        <div class="st" data-i="0"><div class="ring"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><b>Client</b><small>browser, app, /docs</small></div>
+        <div class="st" data-i="1"><div class="ring"><svg viewBox="0 0 24 24"><path d="M4 12h4l3-8 4 16 3-8h2"/></svg></div><b>Uvicorn</b><small>receives it off the network</small></div>
+        <div class="st" data-i="2"><div class="ring"><svg viewBox="0 0 24 24"><path d="M6 3v12a3 3 0 0 0 3 3h9M14 14l4 4-4 4M6 3l-3 3M6 3l3 3"/></svg></div><b>Router</b><small>matches method + path</small></div>
+        <div class="st" data-i="3"><div class="ring"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><b>Auth</b><small>Depends checks the JWT</small></div>
+        <div class="st" data-i="4"><div class="ring"><svg viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3M8 12l3 3 5-6"/></svg></div><b>Pydantic</b><small>validates the body</small></div>
+        <div class="st" data-i="5"><div class="ring"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div><b>Database</b><small>SQLAlchemy session</small></div>
+        <div class="st" data-i="6"><div class="ring"><svg viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6"/></svg></div><b>Response</b><small>JSON + status code</small></div>
+        <span class="pkt" id="pkt" aria-hidden="true"></span>
+      </div>
+      <div class="ctl" id="ctl">
+        <button data-s="happy" aria-pressed="true">Create a todo<br><code>POST /todos/todo</code></button>
+        <button data-s="bad">Title too short<br><code>{"title": "ab"}</code></button>
+        <button data-s="noauth">No token<br><code>missing Bearer header</code></button>
+        <button data-s="missing">Someone else's todo<br><code>GET /todos/todo/999</code></button>
+        <button data-s="typo">Typo in URL<br><code>GET /todoz</code></button>
+      </div>
+      <div class="verdict" id="verdict" aria-live="polite">
+        <div class="code">201</div><h3>Created. It made it all the way.</h3>
+        <p>Uvicorn caught it, the router matched <code>POST /todos/todo</code>, the token checked out, Pydantic liked the body, and <code>db.commit()</code> saved the row. See <a href="#ch7">stop 7</a>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <h2>How to use this</h2>
+    <p>Go in order. Each stop builds on the last, same as the course projects. Keep your project folder open next to this so you can actually run stuff.</p>
+    <div class="how">
+      <div><h3>Read the one-liner first</h3><p>Every stop starts with the single sentence that matters. If that's all you remember, you're good.</p></div>
+      <div><h3>Run the code, don't just read it</h3><p>Every block has a Copy button. Paste it, break it, see what errors look like.</p></div>
+      <div><h3>Take the quiz before the drills</h3><p>Two or three quick questions. Wrong answers explain themselves, so they're half the lesson.</p></div>
+      <div><h3>Mark it done</h3><p>Your progress saves in this browser. The line map on the left fills in as you go.</p></div>
+    </div>
+    <a class="continue" id="continue" href="#ch1">Start at stop 1</a>
+    <div class="map" id="map"></div>
+  </div>
+</section>
+
+<!-- ================= CHAPTER STYLES ================= -->
+<style>
+.chead{background:var(--band);color:#fff;padding:clamp(26px,4vw,52px) max(4vw,16px) clamp(24px,3vw,40px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px clamp(16px,3vw,36px);align-items:end}
+.chead .big{font:900 clamp(72px,11vw,140px)/.8 "Red Hat Display",sans-serif;color:#ff4f8f;grid-row:span 3;align-self:start}
+.chead .pt{color:#aebbe0;font-size:15px;font-weight:500}
+.chead h1{font-size:clamp(32px,4.4vw,50px);font-weight:900}
+.chead .one{grid-column:1/-1;font-size:clamp(18px,1.8vw,21px);color:#e7ecf8;max-width:62ch;margin:18px 0 0;padding-left:16px;border-left:4px solid #2fd3bd}
+.chead .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.donebtn{background:#fff;color:#0b1f4b;border:0;border-radius:10px;padding:11px 18px;font-weight:700;min-height:44px}
+.donebtn[aria-pressed=true]{background:#2fd3bd;color:#062c26}
+.chip{font-size:14px;color:#c9d3ee;border:1px solid #2e4c9a;border-radius:99px;padding:6px 12px}
+@media(max-width:600px){.chead{grid-template-columns:minmax(0,1fr)}.chead .big{grid-row:auto;font-size:76px}}
+.body{padding:clamp(24px,3.5vw,48px) max(4vw,16px) 40px;max-width:900px}
+.body h2{font-size:clamp(24px,2.6vw,30px);font-weight:800;margin:46px 0 12px}
+.body h2:first-child{margin-top:0}
+.body h3{font-size:19px;margin:26px 0 8px}
+.body p,.body li{max-width:70ch}
+.body p{margin:0 0 14px}
+.body :not(pre)>code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.88em}
+.mm{background:var(--okbg);border-radius:16px;padding:18px 22px;margin:18px 0 22px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.mm svg{width:34px;height:34px;stroke:var(--ok);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mm b{display:block;font-family:"Red Hat Display",sans-serif;font-size:15px;color:var(--ok);margin-bottom:2px}
+.mm p{margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin:16px 0 20px}
+.cards>div{background:var(--panel);border-radius:14px;padding:16px 18px}
+.cards h3{margin:0 0 6px;font-size:17px}
+.cards p{margin:0;font-size:15.5px;color:var(--soft)}
+.cards .k{font:800 13px/1 "Red Hat Display",sans-serif;color:var(--acc);display:block;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:15.5px;margin:8px 0 20px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Red Hat Display",sans-serif;font-size:14px;color:var(--soft);font-weight:700}
+td code{white-space:nowrap}
+.tw{overflow-x:auto;margin:8px 0 20px}
+.tw table{margin:0}
+.cb{position:relative;margin:14px 0 20px;border-radius:14px;background:var(--code);overflow:hidden;border:1px solid #1c2a5e}
+.cb .bar{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 16px;background:#111c44;color:#8fa0d0;font:500 13px/1 "Red Hat Mono",monospace}
+.cb .bar button{background:transparent;border:1px solid #2b3c78;color:#cfd8f5;border-radius:8px;padding:7px 12px;font-size:13px;min-height:34px}
+.cb .bar button:hover{background:#1b2a60}
+.cb pre{margin:0;padding:16px 18px;font-size:14.5px;line-height:1.6;color:#e4e9fb;tab-size:4}
+.cb pre code{overflow-wrap:normal;white-space:pre}
+.token.comment{color:#7d8bb8;font-style:italic}
+.token.string,.token.attr-value{color:#8ff0c4}
+.token.keyword,.token.boolean,.token.important{color:#ff7fab}
+.token.function,.token.class-name{color:#9fd0ff}
+.token.number{color:#ffc58f}
+.token.decorator,.token.annotation,.token.atrule{color:#ffd76b}
+.token.operator,.token.punctuation{color:#b9c4e8}
+.token.builtin,.token.tag{color:#c7a6ff}
+.token.attr-name,.token.property,.token.key{color:#9fd0ff}
+.token.variable{color:#ffd76b}
+.watch{border:2px solid var(--acc);border-radius:16px;padding:6px 22px 8px;margin:28px 0}
+.watch h2{color:var(--acc);font-size:22px;margin:16px 0 8px}
+.watch ul{padding-left:20px;margin:0 0 10px}
+.watch li{margin-bottom:8px}
+.note{background:var(--panel);border-radius:12px;padding:14px 18px;margin:16px 0;font-size:15.5px}
+.note b{color:var(--acc)}
+.quizw{background:var(--panel);border-radius:18px;padding:20px 22px;margin:30px 0}
+.quizw>h2{margin:0 0 4px!important}
+.quizw>p{color:var(--soft);font-size:15px}
+.quiz{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.quiz>p{font-weight:700;margin-bottom:10px}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;font-size:15.5px}
+.opts button:hover:not(:disabled){border-color:var(--soft)}
+.opts button.ok{border-color:var(--ok);background:var(--okbg)}
+.opts button.no{border-color:var(--acc);background:var(--accbg)}
+.opts button:disabled{cursor:default}
+.why{display:none;margin:10px 0 0!important;font-size:15.5px;padding-left:12px;border-left:3px solid var(--ok)}
+.quiz.answered .why{display:block}
+.ex{border:1px solid var(--line);border-radius:14px;margin:10px 0;background:var(--bg)}
+.ex summary{cursor:pointer;padding:14px 18px;font-weight:500;list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.ex summary::-webkit-details-marker{display:none}
+.ex summary .n{font:800 15px/1.5 "Red Hat Display",sans-serif;color:var(--acc)}
+.ex summary .sh{font-size:13px;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.ex[open] summary .sh{color:var(--ok);border-color:var(--ok)}
+.ex>div{padding:0 18px 8px}
+.pn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:40px}
+.pn a{border:1px solid var(--line);border-radius:14px;padding:14px 18px;text-decoration:none;display:block}
+.pn a:hover{border-color:var(--soft)}
+.pn small{display:block;color:var(--soft);font-size:13px}
+.pn strong{font-family:"Red Hat Display",sans-serif;font-size:17px}
+.pn a.nx{text-align:right;grid-column:2}
+.flow{list-style:none;padding:0;margin:16px 0 22px;counter-reset:f}
+.flow li{position:relative;padding:4px 0 16px 52px;counter-increment:f}
+.flow li::before{content:counter(f);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--band);color:#fff;display:grid;place-items:center;font:800 15px/1 "Red Hat Display",sans-serif}
+.flow li::after{content:"";position:absolute;left:15px;top:38px;bottom:2px;width:4px;background:var(--line)}
+.flow li:last-child::after{display:none}
+.flow b{font-family:"Red Hat Display",sans-serif}
+.jwt{font:500 15px/1.6 "Red Hat Mono",monospace;background:var(--code);color:#fff;border-radius:14px;padding:16px 18px;overflow-wrap:anywhere;margin:12px 0}
+.jwt .h{color:#ff7fab}.jwt .p{color:#c7a6ff}.jwt .s{color:#8ff0c4}
+.url{font:500 clamp(15px,2vw,19px)/1.7 "Red Hat Mono",monospace;background:var(--code);color:#fff;border-radius:14px;padding:16px 18px;overflow-wrap:anywhere;margin:12px 0 4px}
+.url .a{color:#8fa0d0}.url .b{color:#ffd76b}.url .c{color:#ff7fab}.url .d{color:#8ff0c4}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-bottom:18px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+</style>
+
+<!-- ================= CH1 ================= -->
+<article class="view" id="v-ch1" hidden data-n="1" data-title="Python Basics" data-part="Part 1 · Python foundations" data-min="25">
+<div class="body">
+<h2>Variables and types</h2>
+<p>A variable is just a label pointing at a value. No type declarations, Python figures it out. You can even point the same label at something of a different type later.</p>
+<p>The four types you'll touch constantly: <code>str</code>, <code>int</code>, <code>float</code>, <code>bool</code>. Every field a client sends your API (username, age, price) shows up as one of these before Pydantic dresses it up.</p>
+<script type="text/x-code" data-lang="python">
+username = "flash"        # str
+attempts_left = 3         # int
+balance = 42.50           # float
+is_active = True          # bool
+
+attempts_left = attempts_left - 1   # reassign
+username = "flash_the_dev"
+print(username, attempts_left)
+</script>
+
+<h2>Strings: use f-strings</h2>
+<p>Put the variable right inside <code>{}</code> in a string that starts with <code>f</code>. You'll write these all day in error messages and logs. <code>.format()</code> exists too, but f-strings read better.</p>
+<script type="text/x-code" data-lang="python">
+name, role = "Ada", "engineer"
+print(f"Welcome, {name}! Your role is {role}.")
+print(f"{3 - 1} attempts left")              # expressions work too
+print("Welcome, {}!".format(name))           # older style, same result
+</script>
+<p><code>input()</code> reads what someone types in the terminal and <b>always</b> hands back a string. Convert with <code>int()</code> before doing math. Your API never calls <code>input()</code>, but FastAPI does this exact string-to-type conversion for you on every request.</p>
+
+<h2>Collections: pick the right box</h2>
+<div class="tw"><table>
+<thead><tr><th>Type</th><th>Looks like</th><th>Ordered?</th><th>Changeable?</th><th>Use it for</th></tr></thead>
+<tbody>
+<tr><td>list</td><td><code>[88, 95, 72]</code></td><td>yes</td><td>yes</td><td>many of something: users, orders, rows</td></tr>
+<tr><td>tuple</td><td><code>(40.7, -74.0)</code></td><td>yes</td><td>no</td><td>fixed pairs, returning several values</td></tr>
+<tr><td>set</td><td><code>{"api", "python"}</code></td><td>no</td><td>yes</td><td>uniqueness, dropping duplicates</td></tr>
+<tr><td>dict</td><td><code>{"title": "Dune"}</code></td><td>yes</td><td>yes</td><td>named fields. This is JSON.</td></tr>
+</tbody></table></div>
+<script type="text/x-code" data-lang="python">
+scores = [88, 95, 72, 100]
+scores.append(91)        # add to end
+scores.remove(72)        # remove by value
+scores.sort()
+print(scores[-1])        # last item = highest
+
+tags = {"python", "api", "python"}   # duplicate vanishes
+coords = (40.7128, -74.0060)         # can't change this
+</script>
+
+<h2>Dictionaries are the big one</h2>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/><circle cx="12" cy="12" r="3"/></svg><div><b>Mental model</b><p>JSON object = Python dict. JSON array = Python list. When a route returns <code>{"id": 1, "name": "Widget"}</code>, FastAPI just turns that dict into JSON. That's it. That's the trick.</p></div></div>
+<script type="text/x-code" data-lang="python">
+book = {"title": "Deep Work", "author": "Cal Newport", "pages": 296}
+
+print(book["title"])
+book["pages"] = 304            # update
+book["year"] = 2016            # add a key
+print(book.get("isbn"))        # None instead of crashing
+
+for key, value in book.items():
+    print(f"{key}: {value}")
+</script>
+
+<h2>Decisions and loops</h2>
+<p>Comparisons (<code>== != &gt; &lt;</code>) give you a bool. <code>and</code>, <code>or</code>, <code>not</code> combine them. This is literally how you'll write "if the todo doesn't exist, return 404" later.</p>
+<script type="text/x-code" data-lang="python">
+temp = 82
+if temp < 50:
+    print("jacket")
+elif temp < 75:
+    print("sweater")
+else:
+    print("shorts")
+
+for n in range(1, 6):
+    if n == 3:
+        continue       # skip this one
+    print(n)
+
+count = 0
+while count < 5:
+    count += 1
+    if count == 4:
+        break          # bail out early
+</script>
+
+<h2>Functions: every route is one</h2>
+<p>Defaults make an argument optional. <code>*args</code> scoops extra positional args into a tuple, <code>**kwargs</code> scoops extra named args into a dict.</p>
+<script type="text/x-code" data-lang="python">
+def apply_discount(price, percent=10):
+    return price - price * percent / 100
+
+apply_discount(100)        # 90.0, uses default
+apply_discount(100, 25)    # 75.0
+
+def total(*nums):          # nums is a tuple
+    return sum(nums)
+
+def describe(**info):      # info is a dict
+    for k, v in info.items():
+        print(k, v)
+
+describe(name="Rex", species="dog")
+</script>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/></svg><div><b>Why this matters for FastAPI</b><p>FastAPI calls your function when a matching request arrives, passes the request data in as arguments, and sends back whatever you <code>return</code>. Function in, function out.</p></div></div>
+
+<h2>Imports: split code across files</h2>
+<p>Any <code>.py</code> file is a module. Import from the standard library or from your own files. FastAPI projects live on this: routes, models and DB setup each get their own file.</p>
+<script type="text/x-code" data-lang="python">
+# grade_tools.py
+def calculate_average(scores):
+    return round(sum(scores.values()) / len(scores), 2)
+
+# main.py
+import grade_tools
+print(grade_tools.calculate_average({"q1": 90, "q2": 75}))
+</script>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li><code>input("Age: ") + 1</code> crashes. It's a string. Use <code>int(input(...))</code>.</li>
+<li><code>if x = 5:</code> is a syntax error. Comparison is <code>==</code>.</li>
+<li>Mixing tabs and spaces breaks indentation, and indentation is the code structure in Python.</li>
+<li>Removing items from a list while looping over it skips items. Loop over <code>my_list.copy()</code>.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer. Wrong ones explain why.</p>
+<div class="quiz"><p>A client sends <code>{"tags": ["a", "b"]}</code> as JSON. In Python that becomes:</p><div class="opts"><button>A tuple holding a set</button><button data-ok>A dict with a list inside</button><button>A string you have to parse</button></div><p class="why">JSON objects map to dicts and JSON arrays map to lists. FastAPI does the parsing for you.</p></div>
+<div class="quiz"><p>What does <code>def f(*nums)</code> make <code>nums</code>?</p><div class="opts"><button>A list</button><button>A dict</button><button data-ok>A tuple</button></div><p class="why"><code>*args</code> packs extra positional arguments into a tuple. <code>**kwargs</code> is the one that gives you a dict.</p></div>
+<div class="quiz"><p><code>book.get("isbn")</code> when there's no isbn key returns:</p><div class="opts"><button data-ok>None</button><button>A KeyError</button><button>An empty string</button></div><p class="why"><code>.get()</code> is the safe lookup. <code>book["isbn"]</code> is the one that throws KeyError.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Unique visitors: given <code>["amy","jo","amy","sam","jo"]</code>, print how many unique visitors there were.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+visitors = ["amy", "jo", "amy", "sam", "jo"]
+unique = set(visitors)
+print(f"Unique visitors: {len(unique)}")   # 3
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Write <code>letter_grade(score)</code>: A for 90+, B for 80s, C for 70s, F otherwise.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+def letter_grade(score):
+    if score >= 90:
+        return "A"
+    elif score >= 80:
+        return "B"
+    elif score >= 70:
+        return "C"
+    return "F"
+
+print(letter_grade(95), letter_grade(71), letter_grade(40))
+</script></div></details>
+<details class="ex"><summary><span class="n">3</span><span>Countdown from 10 to 1 with a <code>while</code> loop, skip 5 with <code>continue</code>, then print "Liftoff!".</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+count = 11
+while count > 1:
+    count -= 1          # decrement first so continue can't loop forever
+    if count == 5:
+        continue
+    print(count)
+print("Liftoff!")
+</script></div></details>
+</div>
+</article>
+
+<!-- ================= CH2 ================= -->
+<article class="view" id="v-ch2" hidden data-n="2" data-title="Python OOP" data-part="Part 1 · Python foundations" data-min="25">
+<div class="body">
+<h2>Why you need this</h2>
+<p>Pydantic models are classes. SQLAlchemy tables are classes. <code>FastAPI()</code> itself is a class you make an object from. If classes feel fuzzy, everything later feels like magic spells. Let's fix that with a tiny game.</p>
+
+<h2>Class vs object</h2>
+<div class="mm"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M11 7h4a2 2 0 0 1 2 2v4"/></svg><div><b>Mental model</b><p>A class is the cookie cutter. An object is a cookie. One <code>Enemy</code> class, as many zombies and ogres as you want, each with its own health.</p></div></div>
+<script type="text/x-code" data-lang="python">
+class Enemy:
+    def __init__(self, kind, health, damage):
+        self.kind = kind          # self = "this specific object"
+        self.health = health
+        self.damage = damage
+
+    def attack(self):
+        print(f"{self.kind} hits for {self.damage}")
+
+zombie = Enemy("Zombie", 10, 1)
+ogre = Enemy("Ogre", 20, 3)
+zombie.attack()   # Python passes zombie in as self for you
+ogre.attack()
+</script>
+<p><code>__init__</code> runs automatically when you create an object. <code>self</code> is the object the method is running on. You never pass <code>self</code> yourself.</p>
+
+<h2>The four big ideas, in one screen</h2>
+<div class="cards">
+<div><span class="k">Abstraction</span><h3>Simple name, hidden mess</h3><p>Call <code>attack()</code> and don't care how damage is calculated. Like <code>db.query(...).first()</code> hiding all the SQL.</p></div>
+<div><span class="k">Encapsulation</span><h3>Guard the insides</h3><p><code>_name</code> means "internal, hands off". <code>__name</code> gets mangled so it's awkward to reach. Properties add rules on read/write.</p></div>
+<div><span class="k">Inheritance</span><h3>Is-a</h3><p><code>Skeleton(Enemy)</code> gets all of Enemy's stuff free, then adds its own. Call <code>super().__init__()</code>.</p></div>
+<div><span class="k">Polymorphism</span><h3>Same call, different behavior</h3><p>Loop over mixed enemies and call <code>talk()</code>. Each one runs its own version.</p></div>
+</div>
+
+<h3>Encapsulation with a property</h3>
+<script type="text/x-code" data-lang="python">
+class Enemy:
+    def __init__(self, health):
+        self._health = health
+
+    @property
+    def health(self):
+        return self._health
+
+    @health.setter
+    def health(self, value):
+        self._health = max(value, 0)   # never negative
+
+ogre = Enemy(20)
+ogre.health -= 25
+print(ogre.health)   # 0, the setter clamped it
+</script>
+<p>This is exactly the vibe of Pydantic: attributes with rules, so bad data can't sneak in.</p>
+
+<h3>Inheritance, overriding, polymorphism</h3>
+<script type="text/x-code" data-lang="python">
+class Enemy:
+    def __init__(self, kind):
+        self.kind = kind
+    def talk(self):
+        print(f"I am a {self.kind}!")
+
+class Skeleton(Enemy):
+    def __init__(self):
+        super().__init__("Skeleton")   # run the parent's setup
+    def talk(self):                    # override
+        print("*bones rattle*")
+
+class Ogre(Enemy):
+    def __init__(self):
+        super().__init__("Ogre")
+
+for e in [Skeleton(), Ogre()]:
+    e.talk()     # each does its own thing
+</script>
+
+<h2>Composition: has-a</h2>
+<p>A car isn't an engine, it <i>has</i> one. Instead of inheriting, hold another object as an attribute. Easier to swap parts later.</p>
+<script type="text/x-code" data-lang="python">
+class Engine:
+    def start(self):
+        print("vroom")
+
+class Car:
+    def __init__(self, engine):
+        self.engine = engine     # Car HAS an Engine
+    def start(self):
+        self.engine.start()
+
+Car(Engine()).start()
+</script>
+
+<h2>Where you'll see it in FastAPI</h2>
+<div class="tw"><table>
+<thead><tr><th>Concept</th><th>Shows up as</th></tr></thead>
+<tbody>
+<tr><td>Class + attributes</td><td><code>class BookRequest(BaseModel)</code> with typed fields</td></tr>
+<tr><td>Inheritance</td><td><code>class Todos(Base)</code>, or <code>UserCreate(UserBase)</code></td></tr>
+<tr><td>Encapsulation</td><td>Pydantic refusing an age of -5</td></tr>
+<tr><td>Composition</td><td>A route that takes a DB session and a request model as parameters</td></tr>
+</tbody></table></div>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Forgot <code>self</code> as the first method parameter? You'll get a TypeError about a missing argument.</li>
+<li>Forgot <code>super().__init__()</code> in a child class? Parent attributes never get set, then AttributeError.</li>
+<li>A list or dict declared at class level (outside <code>__init__</code>) is shared by every object. Create it inside <code>__init__</code>.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>A <code>Laptop</code> holds a <code>Battery</code>. Which relationship is that?</p><div class="opts"><button>Inheritance, Laptop(Battery)</button><button data-ok>Composition, laptop.battery = Battery()</button><button>Polymorphism</button></div><p class="why">A laptop is not a kind of battery, it has one. Has-a means composition.</p></div>
+<div class="quiz"><p>What is <code>self</code>?</p><div class="opts"><button data-ok>The specific object the method was called on</button><button>The class itself</button><button>A keyword you must pass manually</button></div><p class="why"><code>zombie.attack()</code> secretly becomes <code>Enemy.attack(zombie)</code>. That zombie is <code>self</code>.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Make <code>Employee(name, salary)</code> with <code>describe_role()</code>, then <code>Manager</code> that adds <code>team_size</code> and overrides <code>describe_role()</code>.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+class Employee:
+    def __init__(self, name, salary):
+        self.name = name
+        self.salary = salary
+    def describe_role(self):
+        print(f"{self.name} is an employee")
+
+class Manager(Employee):
+    def __init__(self, name, salary, team_size):
+        super().__init__(name, salary)
+        self.team_size = team_size
+    def describe_role(self):
+        print(f"{self.name} manages {self.team_size} people")
+
+for p in [Employee("Sam", 60000), Manager("Dana", 95000, 6)]:
+    p.describe_role()
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span><code>Laptop</code> takes a <code>Battery</code>. <code>power_on()</code> only works if charge is above 0.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+class Battery:
+    def __init__(self, charge):
+        self.charge = charge
+    def recharge(self):
+        self.charge = 100
+
+class Laptop:
+    def __init__(self, battery):
+        self.battery = battery
+    def power_on(self):
+        if self.battery.charge > 0:
+            print("Booting up")
+        else:
+            print("Dead battery")
+
+lap = Laptop(Battery(0))
+lap.power_on()
+lap.battery.recharge()
+lap.power_on()
+</script></div></details>
+</div>
+</article>
+
+<!-- ================= CH3 ================= -->
+<article class="view" id="v-ch3" hidden data-n="3" data-title="FastAPI Setup" data-part="Part 2 · FastAPI fundamentals" data-min="20">
+<div class="body">
+<h2>What FastAPI is</h2>
+<p>A Python framework for building APIs: programs that take HTTP requests and send back responses, usually JSON. Same family as Flask and Django, but newer, and built around type hints.</p>
+<div class="cards">
+<div><span class="k">Type hints = rules</span><h3>Free validation</h3><p>Write <code>book_id: int</code> and FastAPI actually rejects <code>"abc"</code> before your code runs.</p></div>
+<div><span class="k">/docs</span><h3>Free docs</h3><p>A clickable test page gets generated from your code. Zero effort.</p></div>
+<div><span class="k">Pydantic</span><h3>Data shapes</h3><p>Describe what a request body must look like once, get checking everywhere.</p></div>
+<div><span class="k">async</span><h3>Handles a crowd</h3><p><code>async def</code> lets it juggle many requests while waiting on slow stuff.</p></div>
+</div>
+
+<h2>Virtual environments</h2>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/></svg><div><b>Mental model</b><p>Each project gets its own private shelf of packages. Project A's old library version can't wreck Project B. About 30 seconds of setup per project, always worth it.</p></div></div>
+<script type="text/x-code" data-lang="bash" data-label="Mac / Linux">
+python3 -m venv venv
+source venv/bin/activate      # prompt now shows (venv)
+</script>
+<script type="text/x-code" data-lang="bash" data-label="Windows">
+python -m venv venv
+venv\Scripts\activate.bat     # Command Prompt
+venv\Scripts\Activate.ps1     # PowerShell
+# PowerShell blocked it? run this first:
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+</script>
+<p>Leave with <code>deactivate</code>.</p>
+
+<h2>Install: FastAPI and Uvicorn are two different jobs</h2>
+<div class="cards">
+<div><h3>FastAPI</h3><p>Defines <b>what happens</b> when a request arrives: routes, validation, docs.</p></div>
+<div><h3>Uvicorn</h3><p>The server that <b>actually receives</b> requests off the network and hands them to FastAPI.</p></div>
+</div>
+<script type="text/x-code" data-lang="bash">
+pip install fastapi uvicorn
+# later, for the full course project:
+pip install -r requirements.txt
+</script>
+
+<h2>Your first app</h2>
+<script type="text/x-code" data-lang="python" data-label="main.py">
+from fastapi import FastAPI
+
+app = FastAPI()           # the app object Uvicorn will run
+
+@app.get("/")             # GET requests to "/" run the function below
+async def root():
+    return {"message": "Hello, Flash!"}   # dict -> JSON automatically
+</script>
+
+<h2>Run it</h2>
+<div class="url"><span class="b">uvicorn</span> <span class="c">main</span><span class="a">:</span><span class="d">app</span> <span class="a">--reload</span></div>
+<div class="legend"><span><i style="background:#ff7fab"></i>file name, no .py</span><span><i style="background:#8ff0c4"></i>variable holding FastAPI()</span><span><i style="background:#8fa0d0"></i>restart on save (dev only)</span></div>
+<p>Open <code>http://127.0.0.1:8000</code> and you'll see your JSON. That's a real API.</p>
+
+<h2>The docs pages</h2>
+<div class="tw"><table>
+<thead><tr><th>URL</th><th>What it is</th><th>When to use it</th></tr></thead>
+<tbody>
+<tr><td><code>/docs</code></td><td>Swagger UI, interactive. "Try it out" then "Execute" sends real requests.</td><td>Constantly, while building and debugging</td></tr>
+<tr><td><code>/redoc</code></td><td>ReDoc, clean read-only reference</td><td>Handing your API to someone else</td></tr>
+</tbody></table></div>
+<p>Both come from one OpenAPI spec FastAPI builds from your code, and both update as you add routes.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>No <code>(venv)</code> in your prompt? Then <code>pip install</code> went global.</li>
+<li><code>ModuleNotFoundError: main</code> means you ran uvicorn from the wrong folder.</li>
+<li><code>api = FastAPI()</code> means the command is <code>uvicorn main:api</code>. Name after the colon must match.</li>
+<li><code>python main.py</code> does nothing useful. The file only defines the app, Uvicorn runs it.</li>
+<li>Edits not showing up? You forgot <code>--reload</code>.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>You rename <code>main.py</code> to <code>server.py</code>. The app variable is still <code>app</code>. New command?</p><div class="opts"><button>uvicorn main:server --reload</button><button data-ok>uvicorn server:app --reload</button><button>python server.py</button></div><p class="why">Left of the colon is the file (module), right is the variable inside it.</p></div>
+<div class="quiz"><p>Which piece actually listens on port 8000?</p><div class="opts"><button data-ok>Uvicorn</button><button>FastAPI</button><button>Pydantic</button></div><p class="why">FastAPI decides what to do with a request. Uvicorn is the server that receives it.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Make <code>/</code> return your name and city, and add <code>/about</code>. Test both in /docs.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+from fastapi import FastAPI
+app = FastAPI()
+
+@app.get("/")
+async def root():
+    return {"name": "Flash", "city": "Binghamton"}
+
+@app.get("/about")
+async def about():
+    return {"message": "This API will manage a library of books."}
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Typo the decorator as <code>@app.gett("/")</code> and run it. What happens?</span><span class="sh">Answer</span></summary><div><p><code>AttributeError: 'FastAPI' object has no attribute 'gett'</code>. The server won't even start, and the traceback points at the exact line. Get used to reading these, they save time.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CH4 ================= -->
+<article class="view" id="v-ch4" hidden data-n="4" data-title="Request Methods" data-part="Part 2 · FastAPI fundamentals · Project 1" data-min="25">
+<div class="body">
+<h2>Four verbs cover almost everything</h2>
+<div class="tw"><table>
+<thead><tr><th>Method</th><th>CRUD</th><th>Means</th><th>Decorator</th></tr></thead>
+<tbody>
+<tr><td><b>GET</b></td><td>Read</td><td>Give me data. Never changes anything.</td><td><code>@app.get</code></td></tr>
+<tr><td><b>POST</b></td><td>Create</td><td>Make something new. Twice = two things.</td><td><code>@app.post</code></td></tr>
+<tr><td><b>PUT</b></td><td>Update</td><td>Replace an existing thing.</td><td><code>@app.put</code></td></tr>
+<tr><td><b>DELETE</b></td><td>Delete</td><td>Remove a thing.</td><td><code>@app.delete</code></td></tr>
+</tbody></table></div>
+<p>Nothing technically stops a GET from deleting data. It's a convention called REST, and everybody assumes you follow it (browsers even cache GETs). Follow it.</p>
+
+<h2>The Project 1 setup</h2>
+<p><code>Project 1/books.py</code> uses a plain list as a fake database, so you can focus purely on routing.</p>
+<script type="text/x-code" data-lang="python" data-label="books.py">
+from fastapi import Body, FastAPI
+
+app = FastAPI()
+
+BOOKS = [
+    {'title': 'Title One', 'author': 'Author One', 'category': 'science'},
+    {'title': 'Title Two', 'author': 'Author Two', 'category': 'science'},
+    {'title': 'Title Three', 'author': 'Author Three', 'category': 'history'},
+]
+
+@app.get("/books")
+async def read_all_books():
+    return BOOKS            # list of dicts -> JSON array
+</script>
+
+<h2>Path params vs query params</h2>
+<div class="url"><span class="a">GET</span> <span class="b">/books/</span><span class="c">Author%20Two</span><span class="b">/</span><span class="a">?</span><span class="d">category=math</span></div>
+<div class="legend"><span><i style="background:#ffd76b"></i>the route</span><span><i style="background:#ff7fab"></i>path param: WHICH thing</span><span><i style="background:#8ff0c4"></i>query param: filter / option</span></div>
+<div class="mm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><div><b>Rule of thumb</b><p>Identifies a specific resource? Path. Narrows, sorts or tweaks a list? Query. FastAPI decides purely by whether the name is inside <code>{}</code> in the path string.</p></div></div>
+<script type="text/x-code" data-lang="python">
+# path param: name in {} AND in the function
+@app.get("/books/{book_title}")
+async def read_book(book_title: str):
+    for book in BOOKS:
+        if book.get('title').casefold() == book_title.casefold():
+            return book
+
+# query param: NOT in the path -> ?category=science
+@app.get("/books/")
+async def read_by_category(category: str):
+    return [b for b in BOOKS if b.get('category').casefold() == category.casefold()]
+
+# both at once
+@app.get("/books/{book_author}/")
+async def read_author_category(book_author: str, category: str):
+    return [b for b in BOOKS
+            if b.get('author').casefold() == book_author.casefold()
+            and b.get('category').casefold() == category.casefold()]
+</script>
+<p><code>.casefold()</code> is a beefier <code>.lower()</code>, so "title one" matches "Title One". The type hint <code>str</code> isn't decoration: an <code>int</code> hint would make FastAPI reject non-numbers automatically.</p>
+
+<h2>Reading a body with Body()</h2>
+<p>POST and PUT carry data. <code>Body()</code> hands you the raw JSON as a dict. Zero validation, on purpose. Project 2 fixes that.</p>
+<script type="text/x-code" data-lang="python">
+@app.post("/books/create_book")
+async def create_book(new_book=Body()):
+    BOOKS.append(new_book)
+
+@app.put("/books/update_book")
+async def update_book(updated_book=Body()):
+    for i in range(len(BOOKS)):
+        if BOOKS[i].get('title').casefold() == updated_book.get('title').casefold():
+            BOOKS[i] = updated_book
+
+@app.delete("/books/delete_book/{book_title}")
+async def delete_book(book_title: str):
+    for i in range(len(BOOKS)):
+        if BOOKS[i].get('title').casefold() == book_title.casefold():
+            BOOKS.pop(i)
+            break          # stop, we just changed the list we're looping
+</script>
+
+<h2>Test it in /docs</h2>
+<p>Run <code>uvicorn books:app --reload</code> (file is <code>books.py</code> now). In <code>/docs</code>, open <code>POST /books/create_book</code>, Try it out, paste <code>{"title": "Title Seven", "author": "Flash", "category": "math"}</code>, Execute. Then run <code>GET /books</code> and see it there.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Path says <code>{book_title}</code> but the function says <code>title</code>? They won't connect. Names must match.</li>
+<li><b>Route order matters.</b> FastAPI checks top to bottom. Put <code>/books/byauthor/</code> above <code>/books/{book_title}</code>, or "byauthor" gets treated as a title.</li>
+<li><code>/books</code> and <code>/books/</code> can be two different routes. Typing the wrong one gives a confusing 404.</li>
+<li>The browser address bar only sends GET. Test POST/PUT/DELETE from /docs.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>In <code>@app.get("/users/{user_id}")</code> with <code>def f(user_id: int, active: bool)</code>, what is <code>active</code>?</p><div class="opts"><button>A path param</button><button data-ok>A query param, like ?active=true</button><button>The request body</button></div><p class="why">It's not inside <code>{}</code> in the path, so FastAPI treats it as a query param.</p></div>
+<div class="quiz"><p>You defined <code>/books/{book_title}</code> first, then <code>/books/count</code>. What does <code>GET /books/count</code> hit?</p><div class="opts"><button>The count route</button><button data-ok>The book_title route, with title "count"</button><button>A 404</button></div><p class="why">First match wins. Specific routes go above catch-all patterns.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Add <code>GET /books/count</code> returning <code>{"count": 3}</code>. Where must it go in the file?</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+# put this ABOVE @app.get("/books/{book_title}")
+@app.get("/books/count")
+async def count_books():
+    return {"count": len(BOOKS)}
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Add <code>GET /books/search</code> with optional <code>title_keyword</code> and <code>author_keyword</code> that match anywhere in the text.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@app.get("/books/search")      # also above {book_title}
+async def search_books(title_keyword: str = "", author_keyword: str = ""):
+    return [b for b in BOOKS
+            if title_keyword.casefold() in b['title'].casefold()
+            and author_keyword.casefold() in b['author'].casefold()]
+</script><p>A default of <code>""</code> makes them optional, and an empty string is "in" every string, so blank means "don't filter".</p></div></details>
+<details class="ex"><summary><span class="n">3</span><span>Without Pydantic, make <code>create_book</code> refuse a body missing "title".</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@app.post("/books/create_book")
+async def create_book(new_book=Body()):
+    if "title" not in new_book:
+        return {"error": "title is required"}
+    BOOKS.append(new_book)
+</script><p>Works, but imagine doing this for every field. That's why Pydantic exists.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CH5 ================= -->
+<article class="view" id="v-ch5" hidden data-n="5" data-title="Pydantic Validation" data-part="Part 2 · FastAPI fundamentals · Project 2" data-min="30">
+<div class="body">
+<h2>The problem</h2>
+<p>In Project 1 anyone could POST <code>{}</code> and corrupt your data. Bad input isn't rare, it's normal: buggy clients, typos, old app versions, people poking at you on purpose. Pydantic lets you describe valid data once and FastAPI enforces it on every request.</p>
+
+<h2>A model is a contract</h2>
+<script type="text/x-code" data-lang="python" data-label="books2.py">
+from typing import Optional
+from pydantic import BaseModel, Field
+
+class BookRequest(BaseModel):
+    id: Optional[int] = Field(description='ID is not needed on create', default=None)
+    title: str = Field(min_length=3)
+    author: str = Field(min_length=1)
+    description: str = Field(min_length=1, max_length=100)
+    rating: int = Field(gt=0, lt=6)                 # 1 to 5
+    published_date: int = Field(gt=1999, lt=2031)
+</script>
+<p>Type-hint a route parameter with this model and FastAPI reads the JSON body, checks every field, and either hands you a clean object or auto-replies <b>422</b> with exactly what was wrong. Your function body never sees junk.</p>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><div><b>Why two classes?</b><p><code>BookRequest</code> is what clients are allowed to send. <code>Book</code> is what you store. They're not always the same shape: clients shouldn't pick the ID, the server does.</p></div></div>
+
+<h2>Field() cheat card</h2>
+<div class="tw"><table>
+<thead><tr><th>Argument</th><th>Means</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><code>min_length</code> / <code>max_length</code></td><td>string length bounds</td><td><code>Field(min_length=3)</code></td></tr>
+<tr><td><code>gt</code> / <code>lt</code></td><td>greater / less than (excludes edge)</td><td><code>gt=0, lt=6</code> allows 1 to 5</td></tr>
+<tr><td><code>ge</code> / <code>le</code></td><td>greater/less or equal (includes edge)</td><td><code>ge=0, le=6</code> allows 0 to 6</td></tr>
+<tr><td><code>default</code></td><td>value if client leaves it out</td><td><code>default=None</code></td></tr>
+<tr><td><code>description</code></td><td>docs text only, no validation</td><td>shows next to the field in /docs</td></tr>
+</tbody></table></div>
+
+<h2>Pydantic v1 vs v2</h2>
+<p>Old tutorials will confuse you. Here's the translation:</p>
+<div class="tw"><table>
+<thead><tr><th>Thing</th><th>v1 (old)</th><th>v2 (use this)</th></tr></thead>
+<tbody>
+<tr><td>Model config</td><td><code>class Config:</code></td><td><code>model_config = {...}</code></td></tr>
+<tr><td>Model to dict</td><td><code>.dict()</code></td><td><code>.model_dump()</code></td></tr>
+<tr><td>Docs example</td><td><code>schema_extra</code></td><td><code>json_schema_extra</code></td></tr>
+</tbody></table></div>
+<script type="text/x-code" data-lang="python" data-label="inside BookRequest: pre-fills /docs">
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "title": "A new book",
+                "author": "codingwithroby",
+                "description": "A new description of a book",
+                "rating": 5,
+                "published_date": 2029
+            }
+        }
+    }
+</script>
+
+<h2>Wire it into a route</h2>
+<script type="text/x-code" data-lang="python">
+from fastapi import FastAPI, HTTPException, Path, Query
+from starlette import status
+
+@app.post("/create-book", status_code=status.HTTP_201_CREATED)
+async def create_book(book_request: BookRequest):     # <- the whole integration
+    new_book = Book(**book_request.model_dump())      # model -> dict -> Book
+    BOOKS.append(find_book_id(new_book))
+
+def find_book_id(book: Book):
+    book.id = 1 if len(BOOKS) == 0 else BOOKS[-1].id + 1
+    return book
+</script>
+<p><code>**</code> unpacks the dict into keyword arguments, so <code>Book(**{"title": "x", ...})</code> is <code>Book(title="x", ...)</code>.</p>
+
+<h2>Errors on purpose: HTTPException</h2>
+<p>Pydantic catches bad <i>shapes</i>. For business-logic failures ("that ID doesn't exist"), you <code>raise</code>:</p>
+<script type="text/x-code" data-lang="python">
+@app.get("/books/{book_id}", status_code=status.HTTP_200_OK)
+async def read_book(book_id: int = Path(gt=0)):        # Path() = Field() for path params
+    for book in BOOKS:
+        if book.id == book_id:
+            return book
+    raise HTTPException(status_code=404, detail='Item not found')
+
+@app.get("/books/")
+async def read_by_rating(book_rating: int = Query(gt=0, lt=6)):   # Query() for query params
+    return [b for b in BOOKS if b.rating == book_rating]
+</script>
+<p>The client gets <code>{"detail": "Item not found"}</code> with a 404. No <code>return</code> needed after <code>raise</code>, it stops the function.</p>
+
+<h2>Status codes you'll actually use</h2>
+<div class="tw"><table>
+<thead><tr><th>Code</th><th>Constant</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><b>200</b></td><td><code>HTTP_200_OK</code></td><td>Successful read</td></tr>
+<tr><td><b>201</b></td><td><code>HTTP_201_CREATED</code></td><td>POST made something new</td></tr>
+<tr><td><b>204</b></td><td><code>HTTP_204_NO_CONTENT</code></td><td>Update/delete worked, nothing to send back</td></tr>
+<tr><td><b>400</b></td><td><code>HTTP_400_BAD_REQUEST</code></td><td>Request breaks a business rule</td></tr>
+<tr><td><b>401</b></td><td><code>HTTP_401_UNAUTHORIZED</code></td><td>Who are you? (bad or no login)</td></tr>
+<tr><td><b>403</b></td><td><code>HTTP_403_FORBIDDEN</code></td><td>I know you, but no</td></tr>
+<tr><td><b>404</b></td><td><code>HTTP_404_NOT_FOUND</code></td><td>That thing doesn't exist</td></tr>
+<tr><td><b>422</b></td><td>automatic</td><td>Pydantic validation failed</td></tr>
+</tbody></table></div>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li><code>Field()</code> only works inside a model. Constraints on path/query params need <code>Path()</code> / <code>Query()</code>.</li>
+<li><code>gt=0, lt=6</code> is 1 to 5, not 0 to 6. Test the edges.</li>
+<li><code>class Config:</code> in v2 often fails silently. Nothing crashes, it just doesn't work.</li>
+<li>A 204 route should return nothing. Returning data with 204 confuses clients.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>Client sends <code>"rating": 6</code> to a field with <code>Field(gt=0, lt=6)</code>. Result?</p><div class="opts"><button>201, saved as 6</button><button data-ok>422, your function never runs</button><button>500 server error</button></div><p class="why">Validation fails before your code. FastAPI auto-replies 422 with a detail list explaining the rule.</p></div>
+<div class="quiz"><p>You want to constrain a path param <code>book_id</code> to positive numbers. Use:</p><div class="opts"><button>Field(gt=0)</button><button>Body(gt=0)</button><button data-ok>Path(gt=0)</button></div><p class="why">Path() for path params, Query() for query params, Field() inside models.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Add <code>is_published: bool</code> defaulting to False, so old clients don't break.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+    is_published: bool = Field(default=False)
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Make <code>update_book</code> return 200 with the updated book instead of 204.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@app.put("/books/update_book", status_code=status.HTTP_200_OK)
+async def update_book(book: BookRequest):
+    for i in range(len(BOOKS)):
+        if BOOKS[i].id == book.id:
+            BOOKS[i] = Book(**book.model_dump())
+            return BOOKS[i]          # return right away, inside the match
+    raise HTTPException(status_code=404, detail='Item not found')
+</script><p>Returning inside the loop avoids a sneaky bug in the course notes' version, where <code>BOOKS[i]</code> after the loop points at the last book, not the one you updated.</p></div></details>
+<details class="ex"><summary><span class="n">3</span><span>Reject a <code>published_date</code> later than next year (dynamic, not hardcoded) with a 400.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+from datetime import date
+
+@app.post("/create-book-strict", status_code=status.HTTP_201_CREATED)
+async def create_book_strict(book_request: BookRequest):
+    max_year = date.today().year + 1
+    if book_request.published_date > max_year:
+        raise HTTPException(status_code=400,
+                            detail=f"published_date can't be after {max_year}")
+    BOOKS.append(find_book_id(Book(**book_request.model_dump())))
+</script><p>Pattern to remember: Field() for fixed rules, HTTPException for rules that depend on runtime stuff.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CH6 ================= -->
+<article class="view" id="v-ch6" hidden data-n="6" data-title="Database Setup" data-part="Part 3 · Databases · Project 3" data-min="25">
+<div class="body">
+<h2>From goldfish to real memory</h2>
+<p>Restart your server so far and everything's gone. Now we plug in a real database with SQLAlchemy, and split routes into separate files with <code>APIRouter</code>.</p>
+
+<h2>ORM: write Python, get SQL</h2>
+<div class="cards">
+<div><h3>Raw SQL</h3><p><code>"SELECT * FROM todos WHERE id = 3"</code>. Just a string, so typos only show up at runtime, and pasting user input in invites SQL injection.</p></div>
+<div><h3>ORM</h3><p><code>db.query(Todos).filter(Todos.id == 3).first()</code>. Tables are classes, rows are objects. SQLAlchemy writes the SQL.</p></div>
+</div>
+<p>Tradeoff: a bit less control. For gnarly reporting queries some teams drop to raw SQL. For everyday CRUD, ORM wins.</p>
+
+<h2>The three pillars</h2>
+<script type="text/x-code" data-lang="python" data-label="database.py">
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+
+SQLALCHEMY_DATABASE_URL = 'sqlite:///./todosapp.db'
+
+engine = create_engine(SQLALCHEMY_DATABASE_URL,
+                       connect_args={'check_same_thread': False})   # SQLite only
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+Base = declarative_base()
+</script>
+<div class="cards">
+<div><span class="k">engine</span><h3>The phone line</h3><p>The actual connection to the DB. One per app, reused everywhere.</p></div>
+<div><span class="k">SessionLocal</span><h3>A session factory</h3><p>Makes a fresh workspace (session) per unit of work. Nothing saves until <code>commit()</code>.</p></div>
+<div><span class="k">Base</span><h3>The registry</h3><p>Every model inherits from it, so SQLAlchemy knows which tables exist.</p></div>
+</div>
+<p class="note"><b>Version note:</b> the course imports <code>declarative_base</code> from <code>sqlalchemy.ext.declarative</code>. That's deprecated in SQLAlchemy 2.x. Import it from <code>sqlalchemy.orm</code> like above, same thing.</p>
+<p>The URL is the only thing that changes when you move to Postgres later. <code>sqlite:///./todosapp.db</code> means "SQLite, file called todosapp.db right here". SQLite is great for learning: no server, just a file you can delete to start over.</p>
+
+<h2>Models: classes become tables</h2>
+<script type="text/x-code" data-lang="python" data-label="models.py">
+from database import Base
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey
+
+class Users(Base):
+    __tablename__ = 'users'
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, unique=True)
+    username = Column(String, unique=True)
+    first_name = Column(String)
+    last_name = Column(String)
+    hashed_password = Column(String)
+    is_active = Column(Boolean, default=True)
+    role = Column(String)
+
+class Todos(Base):
+    __tablename__ = 'todos'
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String)
+    description = Column(String)
+    priority = Column(Integer)
+    complete = Column(Boolean, default=False)
+    owner_id = Column(Integer, ForeignKey("users.id"))   # table.column, lowercase!
+</script>
+<div class="tw"><table>
+<thead><tr><th>Option</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>primary_key=True</code></td><td>The unique ID for each row</td></tr>
+<tr><td><code>index=True</code></td><td>Speeds up lookups on this column</td></tr>
+<tr><td><code>unique=True</code></td><td>DB refuses duplicates (emails, usernames)</td></tr>
+<tr><td><code>default=...</code></td><td>Fallback if you don't set it</td></tr>
+<tr><td><code>ForeignKey("users.id")</code></td><td>Must point at a real user. One user, many todos.</td></tr>
+</tbody></table></div>
+
+<h2>APIRouter: stop stuffing main.py</h2>
+<div class="mm"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><div><b>Mental model</b><p>Rooms in a house. Auth stuff in one room, todos in another, admin in another. <code>main.py</code> is just the floor plan.</p></div></div>
+<script type="text/x-code" data-lang="python" data-label="routers/admin.py">
+from fastapi import APIRouter
+
+router = APIRouter(prefix='/admin', tags=['admin'])
+
+@router.get("/todo")          # becomes GET /admin/todo
+async def read_all():
+    ...
+</script>
+<script type="text/x-code" data-lang="python" data-label="main.py">
+from fastapi import FastAPI
+import models
+from database import engine
+from routers import auth, todos, admin, users
+
+app = FastAPI()
+
+models.Base.metadata.create_all(bind=engine)   # creates missing tables
+
+app.include_router(auth.router)
+app.include_router(todos.router)
+app.include_router(admin.router)
+app.include_router(users.router)
+</script>
+<p><code>create_all</code> only creates tables that don't exist yet. Safe to leave in. But it will <b>not</b> add a new column to an existing table. That's what migrations (stop 10) are for.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li><code>ForeignKey("Users.id")</code> fails. Use the table name, <code>"users.id"</code>.</li>
+<li>No <code>create_all</code>? You get "no such table".</li>
+<li>Added a column to a model? <code>create_all</code> ignores it. Delete the dev .db file or use Alembic.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>Which of the three pillars do you make exactly one of and reuse?</p><div class="opts"><button data-ok>engine</button><button>session</button><button>a model</button></div><p class="why">One engine per app. Sessions are fresh per request (next stop).</p></div>
+<div class="quiz"><p>A router has <code>prefix='/user'</code> and a route <code>@router.get('/password')</code>. Full path?</p><div class="opts"><button>/password</button><button data-ok>/user/password</button><button>/password/user</button></div><p class="why">The prefix gets glued in front of every route on that router.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Add a <code>Category</code> table and give <code>Todos</code> a <code>category_id</code> foreign key.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+class Category(Base):
+    __tablename__ = 'categories'
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True)
+
+# inside Todos:
+    category_id = Column(Integer, ForeignKey("categories.id"))
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>App crashes with <code>no such table: todos</code>. Name two causes.</span><span class="sh">Answer</span></summary><div><p>(1) <code>create_all</code> never ran, or ran before models were imported. (2) The app is pointed at a different/empty .db file than you think.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CH7 ================= -->
+<article class="view" id="v-ch7" hidden data-n="7" data-title="CRUD With a Database" data-part="Part 3 · Databases · Project 3" data-min="30">
+<div class="body">
+<h2>A fresh session per request</h2>
+<script type="text/x-code" data-lang="python" data-label="routers/todos.py">
+from typing import Annotated
+from sqlalchemy.orm import Session
+from fastapi import Depends
+from database import SessionLocal
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db          # hand the session to the route
+    finally:
+        db.close()        # always runs after, even if the route crashed
+
+db_dependency = Annotated[Session, Depends(get_db)]   # reusable shortcut
+</script>
+<ol class="flow">
+<li><b>Request arrives.</b> FastAPI sees <code>db: db_dependency</code> in your route.</li>
+<li><b>Runs get_db() up to yield.</b> A brand new session is created.</li>
+<li><b>Your route runs</b> with that session as <code>db</code>.</li>
+<li><b>Route finishes or crashes.</b> FastAPI resumes after the yield.</li>
+<li><b>finally: db.close().</b> Connection goes back to the pool. Every time.</li>
+</ol>
+<div class="mm"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg><div><b>Why not one global session?</b><p>Two requests sharing one session can trip over each other's half-finished work, the session's memory grows forever, and one error can poison every request after it. Fresh session per request = no shared state = no weird timing bugs.</p></div></div>
+
+<h2>Reading: build the query, then fire it</h2>
+<script type="text/x-code" data-lang="python">
+@router.get("/", status_code=status.HTTP_200_OK)
+async def read_all(user: user_dependency, db: db_dependency):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    return db.query(Todos).filter(Todos.owner_id == user.get('id')).all()
+</script>
+<p><code>.query()</code> and <code>.filter()</code> just describe what you want. <code>.all()</code> or <code>.first()</code> actually hits the DB.</p>
+<div class="cards">
+<div><span class="k">.all()</span><h3>Always a list</h3><p>Maybe empty. Never None.</p></div>
+<div><span class="k">.first()</span><h3>One object or None</h3><p>Never a list. Check for None, then 404.</p></div>
+</div>
+
+<h2>The double filter is a security feature</h2>
+<script type="text/x-code" data-lang="python">
+@router.get("/todo/{todo_id}", status_code=status.HTTP_200_OK)
+async def read_todo(user: user_dependency, db: db_dependency, todo_id: int = Path(gt=0)):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    todo_model = db.query(Todos).filter(Todos.id == todo_id)\
+        .filter(Todos.owner_id == user.get('id')).first()
+    if todo_model is not None:
+        return todo_model
+    raise HTTPException(status_code=404, detail='Todo not found.')
+</script>
+<p>Filter only by <code>id</code> and anybody logged in can read todo 1, 2, 3... by guessing. That bug has a name: insecure direct object reference. Filtering by <code>owner_id</code> too means you can only touch your own rows. And returning 404 (not "exists but not yours") leaks nothing.</p>
+
+<h2>Create, update, delete</h2>
+<script type="text/x-code" data-lang="python">
+@router.post("/todo", status_code=status.HTTP_201_CREATED)
+async def create_todo(user: user_dependency, db: db_dependency, todo_request: TodoRequest):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    todo_model = Todos(**todo_request.model_dump(), owner_id=user.get('id'))  # owner from token, never the body
+    db.add(todo_model)    # stage it
+    db.commit()           # actually save it
+
+@router.put("/todo/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def update_todo(user: user_dependency, db: db_dependency,
+                      todo_request: TodoRequest, todo_id: int = Path(gt=0)):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    todo_model = db.query(Todos).filter(Todos.id == todo_id)\
+        .filter(Todos.owner_id == user.get('id')).first()
+    if todo_model is None:
+        raise HTTPException(status_code=404, detail='Todo not found.')
+    todo_model.title = todo_request.title         # just set attributes
+    todo_model.description = todo_request.description
+    todo_model.priority = todo_request.priority
+    todo_model.complete = todo_request.complete
+    db.commit()                                   # SQLAlchemy noticed the changes
+
+@router.delete("/todo/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_todo(user: user_dependency, db: db_dependency, todo_id: int = Path(gt=0)):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    todo_model = db.query(Todos).filter(Todos.id == todo_id)\
+        .filter(Todos.owner_id == user.get('id')).first()
+    if todo_model is None:
+        raise HTTPException(status_code=404, detail='Todo not found.')
+    db.delete(todo_model)     # or: the same query ending in .delete()
+    db.commit()
+</script>
+<p>The course version calls <code>db.add(todo_model)</code> before commit in update. Harmless but not needed, the session is already tracking that object.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li><b>No <code>db.commit()</code> = nothing saved.</b> The route even "succeeds". Classic.</li>
+<li>Never trust <code>owner_id</code> from the request body. Take it from the token.</li>
+<li>Calling <code>.title</code> on an <code>.all()</code> result fails, it's a list.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>A delete route returns 204 but rows never disappear. Most likely?</p><div class="opts"><button>Wrong status code</button><button data-ok>Missing db.commit()</button><button>get_db didn't yield</button></div><p class="why">The delete was staged in the session, then thrown away when the session closed.</p></div>
+<div class="quiz"><p>Why filter by both <code>id</code> and <code>owner_id</code>?</p><div class="opts"><button>Speed</button><button data-ok>So users can only touch their own rows</button><button>SQLite requires it</button></div><p class="why">Scoping every query to the current user is what stops ID-guessing attacks.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Query all incomplete todos for user 7.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+db.query(Todos).filter(Todos.owner_id == 7).filter(Todos.complete == False).all()
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Write <code>GET /todo/priority/{level}</code> returning the current user's todos at that priority.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@router.get("/todo/priority/{level}", status_code=status.HTTP_200_OK)
+async def read_by_priority(user: user_dependency, db: db_dependency,
+                           level: int = Path(gt=0, lt=6)):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    return db.query(Todos).filter(Todos.owner_id == user.get('id'))\
+        .filter(Todos.priority == level).all()
+</script></div></details>
+<details class="ex"><summary><span class="n">3</span><span>Design a route that only marks a todo complete, without resending everything.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+class CompleteRequest(BaseModel):
+    complete: bool
+
+@router.patch("/todo/{todo_id}/complete", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_complete(user: user_dependency, db: db_dependency,
+                        body: CompleteRequest, todo_id: int = Path(gt=0)):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    todo = db.query(Todos).filter(Todos.id == todo_id)\
+        .filter(Todos.owner_id == user.get('id')).first()
+    if todo is None:
+        raise HTTPException(status_code=404, detail='Todo not found.')
+    todo.complete = body.complete
+    db.commit()
+</script><p>PATCH is the REST verb for partial updates. PUT implies replacing the whole thing.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CH8 ================= -->
+<article class="view" id="v-ch8" hidden data-n="8" data-title="Authentication & JWT" data-part="Part 3 · Databases · Project 3" data-min="35">
+<div class="body">
+<h2>Two questions</h2>
+<div class="cards">
+<div><span class="k">Authentication</span><h3>Who are you?</h3><p>Username + password in, signed token out.</p></div>
+<div><span class="k">Authorization</span><h3>What can you do?</h3><p>The role inside the token decides. Admins see everything.</p></div>
+</div>
+
+<h2>Never store passwords. Store hashes.</h2>
+<p>Databases get breached. If passwords are plain text, every user's password (which they reuse everywhere) is gone. A hash is one-way gibberish. bcrypt is deliberately slow, which makes brute forcing painful. SHA-256 is too fast for passwords.</p>
+<script type="text/x-code" data-lang="python" data-label="routers/auth.py">
+from passlib.context import CryptContext
+
+bcrypt_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
+
+# signup
+hashed_password = bcrypt_context.hash(create_user_request.password)
+
+# login check: hash and compare, never "un-hash"
+def authenticate_user(username: str, password: str, db):
+    user = db.query(Users).filter(Users.username == username).first()
+    if not user:
+        return False
+    if not bcrypt_context.verify(password, user.hashed_password):
+        return False
+    return user
+</script>
+<p>Same failure for "no such user" and "wrong password", on purpose. Different errors would tell attackers which usernames exist.</p>
+<p class="note"><b>Why bcrypt==4.0.1 is pinned:</b> passlib hasn't kept up with newer bcrypt releases and breaks with them. That's exactly why the course's requirements.txt pins it. Keep the pin.</p>
+
+<h2>What a JWT actually is</h2>
+<div class="jwt"><span class="h">eyJhbGciOiJIUzI1NiJ9</span>.<span class="p">eyJzdWIiOiJmbGFzaCIsImlkIjoxLCJyb2xlIjoiYWRtaW4ifQ</span>.<span class="s">8Gq1mK3vX0qY7...</span></div>
+<div class="legend"><span><i style="background:#ff7fab"></i>header: algorithm (HS256)</span><span><i style="background:#c7a6ff"></i>payload: sub, id, role, exp</span><span><i style="background:#8ff0c4"></i>signature: proof nobody tampered</span></div>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M15 7a4 4 0 1 1-4 4M11 11l-8 8M6 16l2 2M8 14l2 2"/></svg><div><b>Mental model</b><p>A wristband at a festival with a tamper-proof seal. Anyone can read what's printed on it (the payload is NOT encrypted). Only the server can make the seal, cuz only the server has the secret key. Change one letter and the seal breaks. So the server trusts it without a DB lookup.</p></div></div>
+<p>Never put secrets (like a password) in the payload. Anyone holding the token can decode it.</p>
+
+<h2>Making a token</h2>
+<script type="text/x-code" data-lang="python">
+from datetime import datetime, timedelta, timezone
+from jose import jwt, JWTError
+
+SECRET_KEY = '197b2c37...'      # course only! real apps: env variable
+ALGORITHM = 'HS256'
+
+def create_access_token(username: str, user_id: int, role: str, expires_delta: timedelta):
+    encode = {'sub': username, 'id': user_id, 'role': role}
+    encode.update({'exp': datetime.now(timezone.utc) + expires_delta})
+    return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
+</script>
+
+<h2>The login route: OAuth2 password flow</h2>
+<p>OAuth2 is a spec, not a library. The "password flow" is the simplest one: send username and password, get a token. FastAPI gives you <code>OAuth2PasswordRequestForm</code>, which expects <b>form data</b>, not JSON.</p>
+<script type="text/x-code" data-lang="python">
+from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
+
+oauth2_bearer = OAuth2PasswordBearer(tokenUrl='auth/token')   # tells /docs where login is
+
+@router.post("/token", response_model=Token)
+async def login_for_access_token(form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+                                 db: db_dependency):
+    user = authenticate_user(form_data.username, form_data.password, db)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail='Could not validate user.')
+    token = create_access_token(user.username, user.id, user.role, timedelta(minutes=20))
+    return {'access_token': token, 'token_type': 'bearer'}
+</script>
+<p>The client then sends <code>Authorization: Bearer &lt;token&gt;</code> on every future request.</p>
+
+<h2>Guarding routes: get_current_user</h2>
+<script type="text/x-code" data-lang="python">
+async def get_current_user(token: Annotated[str, Depends(oauth2_bearer)]):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])  # checks signature AND exp
+        username = payload.get('sub')
+        user_id = payload.get('id')
+        user_role = payload.get('role')
+        if username is None or user_id is None:
+            raise HTTPException(status_code=401, detail='Could not validate user.')
+        return {'username': username, 'id': user_id, 'user_role': user_role}
+    except JWTError:
+        raise HTTPException(status_code=401, detail='Could not validate user.')
+
+user_dependency = Annotated[dict, Depends(get_current_user)]
+</script>
+<p>Put <code>user: user_dependency</code> on any route and it's protected. No valid, unexpired, correctly signed token? Your route body never runs.</p>
+
+<h2>Roles</h2>
+<script type="text/x-code" data-lang="python" data-label="routers/admin.py">
+@router.get("/todo", status_code=status.HTTP_200_OK)
+async def read_all(user: user_dependency, db: db_dependency):
+    if user is None or user.get('user_role') != 'admin':
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    return db.query(Todos).all()      # no owner filter: admins see everything
+</script>
+<p>Strictly, a logged-in non-admin should get <b>403 Forbidden</b> (I know you, but no). The course uses 401 everywhere. Worth knowing the difference for interviews.</p>
+
+<div class="watch"><h2>Security, for real</h2><ul>
+<li><b>Never hardcode SECRET_KEY in real code.</b> Anyone with it can forge admin tokens. Use an env variable, and keep .env in .gitignore.</li>
+<li>Leaked key? Rotate it. Every token it signed is now forgeable.</li>
+<li>Short expiry (20 min here). Longer = longer window for a stolen token.</li>
+<li>Never log raw passwords, not even in a "temporary" print.</li>
+<li>Role checks don't replace per-user query filters. Do both.</li>
+</ul></div>
+<p class="note"><b>Heads up:</b> the course uses <code>python-jose</code>. FastAPI's current docs have moved to <code>PyJWT</code> (<code>import jwt</code>, same encode/decode idea). If you start a fresh project, that's the one to reach for.</p>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>Which JWT part prevents tampering?</p><div class="opts"><button>Header</button><button>Payload</button><button data-ok>Signature</button></div><p class="why">The signature is computed with the secret key over header + payload. Change anything and it no longer matches.</p></div>
+<div class="quiz"><p>A route takes <code>is_admin: bool = False</code> as a query param to gate admin access. Problem?</p><div class="opts"><button>None, that's fine</button><button data-ok>Anyone can just send ?is_admin=true</button><button>Bools can't be query params</button></div><p class="why">Client-supplied values prove nothing. The role must come from the signed token.</p></div>
+<div class="quiz"><p>Token created with <code>timedelta(minutes=0)</code>, used a few seconds later:</p><div class="opts"><button data-ok>401, jwt.decode raises on the expired exp</button><button>Works for one request</button><button>500 error</button></div><p class="why"><code>jwt.decode</code> checks <code>exp</code> automatically, raises JWTError, which we turn into 401.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Read SECRET_KEY and ALGORITHM from environment variables.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+import os
+
+SECRET_KEY = os.environ["SECRET_KEY"]          # crash loudly if missing in prod
+ALGORITHM = os.getenv("ALGORITHM", "HS256")
+</script><p>A fallback secret is fine locally, but production should fail at startup if the key isn't set, rather than quietly using a known string.</p></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Add a route only admins or moderators can use.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@router.get("/moderation/todo", status_code=status.HTTP_200_OK)
+async def moderation_view(user: user_dependency, db: db_dependency):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication Failed')
+    if user.get('user_role') not in ('admin', 'moderator'):
+        raise HTTPException(status_code=403, detail='Not allowed')
+    return db.query(Todos).all()
+</script></div></details>
+</div>
+</article>
+
+<!-- ================= CH9 ================= -->
+<article class="view" id="v-ch9" hidden data-n="9" data-title="Production Databases" data-part="Part 4 · Production & migrations · Project 3.5" data-min="25">
+<div class="body">
+<h2>Why SQLite doesn't ship</h2>
+<p>SQLite is solid software (it's in your phone). The issue is architecture:</p>
+<div class="cards">
+<div><span class="k">1</span><h3>No server</h3><p>It's a file your app opens directly. Several workers or machines can't share it properly.</p></div>
+<div><span class="k">2</span><h3>One writer at a time</h3><p>Writes lock the whole file. 100 users saving at once = queue or "database is locked".</p></div>
+<div><span class="k">3</span><h3>Files vanish</h3><p>Many hosts wipe the disk on redeploy. Your DB goes with it. Plus no easy backups or replicas.</p></div>
+</div>
+
+<h2>Postgres or MySQL?</h2>
+<div class="tw"><table>
+<thead><tr><th></th><th>PostgreSQL</th><th>MySQL</th></tr></thead>
+<tbody>
+<tr><td>Rep</td><td>Strict, feature rich, data integrity</td><td>Fast, simple, huge ecosystem</td></tr>
+<tr><td>Port</td><td>5432</td><td>3306</td></tr>
+<tr><td>Driver</td><td><code>psycopg2-binary</code></td><td><code>pymysql</code></td></tr>
+<tr><td>URL</td><td><code>postgresql://</code></td><td><code>mysql+pymysql://</code></td></tr>
+<tr><td>GUI</td><td>pgAdmin</td><td>MySQL Workbench</td></tr>
+</tbody></table></div>
+<p>Honest answer: either works. Pick what your team or host uses. In FastAPI land, Postgres is the usual default.</p>
+
+<h2>Install (Docker is the clean way)</h2>
+<script type="text/x-code" data-lang="bash">
+# Postgres
+docker run --name my-postgres -e POSTGRES_PASSWORD=mypassword -p 5432:5432 -d postgres
+
+# MySQL
+docker run --name my-mysql -e MYSQL_ROOT_PASSWORD=mypassword -p 3306:3306 -d mysql
+
+# or on Mac without Docker
+brew install postgresql@16 && brew services start postgresql@16
+</script>
+<p>Windows: grab the installer from postgresql.org (comes with pgAdmin) or the MySQL Installer ("Developer Default"). Mac also has Postgres.app.</p>
+
+<h2>Create the database and tables</h2>
+<p>Installing the server doesn't make <i>your</i> database. Do that first, then run the course script.</p>
+<script type="text/x-code" data-lang="bash">
+psql -U postgres -c "CREATE DATABASE todoapplicationdatabase;"
+psql -U postgres -d todoapplicationdatabase -f PostgreSQLScript.sql
+</script>
+<script type="text/x-code" data-lang="sql" data-label="PostgreSQLScript.sql">
+DROP TABLE IF EXISTS users;       -- dev only! nukes existing data
+
+CREATE TABLE users (
+  id SERIAL,                      -- auto-incrementing integer
+  email varchar(200) DEFAULT NULL,
+  username varchar(45) DEFAULT NULL,
+  first_name varchar(45) DEFAULT NULL,
+  last_name varchar(45) DEFAULT NULL,
+  hashed_password varchar(200) DEFAULT NULL,
+  is_active boolean DEFAULT NULL,
+  role varchar(45) DEFAULT NULL,
+  PRIMARY KEY (id)
+);
+
+DROP TABLE IF EXISTS todos;
+
+CREATE TABLE todos (
+  id SERIAL,
+  title varchar(200) DEFAULT NULL,
+  description varchar(200) DEFAULT NULL,
+  priority integer DEFAULT NULL,
+  complete boolean DEFAULT NULL,
+  owner_id integer DEFAULT NULL,
+  PRIMARY KEY (id),
+  FOREIGN KEY (owner_id) REFERENCES users(id)   -- DB enforces real owners
+);
+</script>
+<p>MySQL's version uses <code>AUTO_INCREMENT</code> instead of <code>SERIAL</code>, backticks around names, and <code>ENGINE=InnoDB</code> (the engine that supports foreign keys). Run it with <code>mysql -u root -p todoapplicationdatabase &lt; MySQLScript.sql</code>.</p>
+
+<h2>Point SQLAlchemy at it: one line</h2>
+<div class="url"><span class="b">postgresql</span><span class="a">://</span><span class="c">postgres:mypassword</span><span class="a">@</span><span class="d">localhost</span><span class="a">/</span><span class="b">todoapplicationdatabase</span></div>
+<div class="legend"><span><i style="background:#ffd76b"></i>dialect / database name</span><span><i style="background:#ff7fab"></i>user:password</span><span><i style="background:#8ff0c4"></i>host</span></div>
+<script type="text/x-code" data-lang="python" data-label="database.py">
+SQLALCHEMY_DATABASE_URL = 'postgresql://postgres:mypassword@localhost/todoapplicationdatabase'
+# MySQL: 'mysql+pymysql://root:mypassword@localhost/todoapplicationdatabase'
+
+engine = create_engine(SQLALCHEMY_DATABASE_URL)   # no check_same_thread!
+</script>
+<script type="text/x-code" data-lang="bash">
+pip install psycopg2-binary   # Postgres
+pip install pymysql           # MySQL
+</script>
+<p>Models, sessions, routes: all unchanged. That's the whole point of the ORM.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Forgot the driver? <code>ModuleNotFoundError</code> or <code>NoSuchModuleError</code> on startup.</li>
+<li>Connecting before <code>CREATE DATABASE</code> fails. Installing ≠ creating.</li>
+<li>Leaving <code>connect_args={'check_same_thread': False}</code> with Postgres raises a TypeError. SQLite only.</li>
+<li>Password in database.py works for class, not for real life. Env variable.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>Why does the MySQL URL say <code>mysql+pymysql</code> but Postgres just <code>postgresql</code>?</p><div class="opts"><button data-ok>psycopg2 is SQLAlchemy's default Postgres driver, MySQL needs the driver named</button><button>MySQL is older</button><button>Typo in the course</button></div><p class="why">The <code>+driver</code> part picks which Python library talks to the DB.</p></div>
+<div class="quiz"><p>Biggest reason SQLite breaks with 100 users saving at once?</p><div class="opts"><button>It's slow at reads</button><button data-ok>Only one writer at a time, the file locks</button><button>No foreign keys</button></div><p class="why">Many readers, one writer. Real DB servers handle parallel writes to different rows.</p></div>
+</div>
+</div>
+</article>
+
+<!-- ================= CH10 ================= -->
+<article class="view" id="v-ch10" hidden data-n="10" data-title="Alembic Migrations" data-part="Part 4 · Production & migrations · Project 3.5" data-min="25">
+<div class="body">
+<h2>"Just delete the DB" stops working</h2>
+<p>Locally you nuked the .db file whenever a model changed. In production that's deleting every user. A migration changes the structure surgically: "add this one column", and every existing row survives.</p>
+<div class="mm"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 8v8M8 6c6 0 8 2 8 4M8 18c6 0 8-2 8-4"/></svg><div><b>Mental model</b><p>Git, but for your database schema. Each migration is a commit pointing at its parent. Alembic remembers, inside the DB, which one you're on.</p></div></div>
+
+<h2>Set it up</h2>
+<script type="text/x-code" data-lang="bash">
+pip install alembic
+alembic init alembic
+</script>
+<p>You get <code>alembic.ini</code> at the project root and an <code>alembic/</code> folder with <code>env.py</code>, <code>script.py.mako</code>, and an empty <code>versions/</code>.</p>
+<div class="cards">
+<div><span class="k">alembic.ini</span><h3>Which DB</h3><p><code>sqlalchemy.url = sqlite:///./todosapp.db</code>. Separate from database.py. Switch to Postgres? Update both.</p></div>
+<div><span class="k">env.py</span><h3>Which models</h3><p><code>import models</code> and <code>target_metadata = models.Base.metadata</code> connects Alembic to your tables.</p></div>
+</div>
+
+<h2>The loop</h2>
+<ol class="flow">
+<li><b>Generate:</b> <code>alembic revision -m "create phone number for user col"</code> makes a file in <code>versions/</code>.</li>
+<li><b>Fill in</b> <code>upgrade()</code> (go forward) and <code>downgrade()</code> (undo exactly that).</li>
+<li><b>Apply:</b> <code>alembic upgrade head</code> runs everything not applied yet.</li>
+<li><b>Oops?</b> <code>alembic downgrade -1</code> steps back one.</li>
+<li><b>Update models.py</b> so your Python matches the new table.</li>
+</ol>
+
+<h2>The real course migration</h2>
+<script type="text/x-code" data-lang="python" data-label="alembic/versions/aeff25f89db0_create_phone_number_for_user_col.py">
+from alembic import op
+import sqlalchemy as sa
+
+revision: str = 'aeff25f89db0'
+down_revision = None            # first migration in the chain
+
+def upgrade() -> None:
+    op.add_column('users', sa.Column('phone_number', sa.String(), nullable=True))
+
+def downgrade() -> None:
+    op.drop_column('users', 'phone_number')
+</script>
+<p><code>nullable=True</code> is what makes it safe: existing rows just get NULL. A NOT NULL column with no default on a table with rows fails, cuz the DB has no idea what to fill in.</p>
+<p>A second migration would have <code>down_revision = 'aeff25f89db0'</code>, chaining after this one.</p>
+<script type="text/x-code" data-lang="python" data-label="models.py now matches">
+class Users(Base):
+    __tablename__ = 'users'
+    ...
+    phone_number = Column(String)     # the migration is what added it to the real table
+</script>
+
+<h2>Commands</h2>
+<div class="tw"><table>
+<thead><tr><th>Command</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>alembic revision -m "msg"</code></td><td>New empty migration file</td></tr>
+<tr><td><code>alembic revision --autogenerate -m "msg"</code></td><td>Compares models to DB and drafts it for you (always read what it wrote)</td></tr>
+<tr><td><code>alembic upgrade head</code></td><td>Apply all pending</td></tr>
+<tr><td><code>alembic downgrade -1</code></td><td>Undo the latest</td></tr>
+<tr><td><code>alembic downgrade base</code></td><td>Undo everything</td></tr>
+<tr><td><code>alembic current</code></td><td>Which revision the DB is on (stored in the <code>alembic_version</code> table)</td></tr>
+</tbody></table></div>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Changed models.py, no migration? Errors about missing columns.</li>
+<li>Two teammates branch off the same revision: "multiple heads". Fix with a merge migration or by re-pointing one <code>down_revision</code>.</li>
+<li>alembic.ini still on SQLite after you moved to Postgres? You're migrating the wrong DB.</li>
+<li>Writing the file does nothing until you run <code>upgrade head</code>.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>You add <code>phone_verified</code> NOT NULL, no default, to a users table with 10k rows. What happens?</p><div class="opts"><button>Rows get False</button><button data-ok>Migration fails</button><button>Rows get deleted</button></div><p class="why">Give it <code>nullable=True</code> or a <code>server_default=sa.false()</code>.</p></div>
+<div class="quiz"><p>What does <code>down_revision</code> do?</p><div class="opts"><button>Runs the downgrade</button><button data-ok>Points at the previous migration, forming the chain</button><button>Marks it as deleted</button></div><p class="why">Like a Git commit's parent. It's how Alembic knows the order.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Write a migration adding <code>phone_verified</code> (Boolean, default False).</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+def upgrade() -> None:
+    op.add_column('users', sa.Column('phone_verified', sa.Boolean(),
+                                     nullable=True, server_default=sa.false()))
+
+def downgrade() -> None:
+    op.drop_column('users', 'phone_verified')
+</script><p>Then <code>alembic upgrade head</code>, check with <code>sqlite3 todosapp.db ".schema users"</code>, then <code>downgrade -1</code> and check it's gone.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CH11 ================= -->
+<article class="view" id="v-ch11" hidden data-n="11" data-title="Testing With Pytest" data-part="Part 5 · Testing & full stack · Project 4" data-min="30">
+<div class="body">
+<h2>A program that checks your program</h2>
+<p>Clicking through /docs works at 4 routes. At 40, you want to change one function and know in seconds if you broke signup, delete or admin. Tests also document what each endpoint is supposed to do.</p>
+
+<h2>How pytest finds tests</h2>
+<p>Files named <code>test_*.py</code>, functions named <code>test_*</code>. Plain <code>assert</code>. That's the whole system.</p>
+<script type="text/x-code" data-lang="python" data-label="test/test_example.py">
+def test_math():
+    assert 3 == 3
+    assert 7 > 3
+
+def test_list():
+    nums = [1, 2, 3]
+    assert 1 in nums
+    assert 7 not in nums
+</script>
+<script type="text/x-code" data-lang="bash">
+pip install pytest httpx
+pytest            # from the project root
+pytest -v         # see each test name
+</script>
+<p>On failure pytest shows the real values, like <code>assert 4 == 5</code>. No print debugging.</p>
+
+<h2>Fixtures: reusable setup</h2>
+<p>Name a fixture as a test parameter and pytest calls it for you. With <code>yield</code>, code after it is cleanup that runs after the test, pass or fail.</p>
+<script type="text/x-code" data-lang="python" data-label="test/utils.py">
+@pytest.fixture
+def test_todo():
+    todo = Todos(title="Learn to code!", description="Need to learn everyday!",
+                 priority=5, complete=False, owner_id=1)
+    db = TestingSessionLocal()
+    db.add(todo)
+    db.commit()
+    yield todo                                    # test runs here
+    with engine.connect() as connection:          # cleanup
+        connection.execute(text("DELETE FROM todos;"))
+        connection.commit()
+</script>
+<p>Skip the cleanup and test #2 sees leftovers from test #1, then fails for reasons that have nothing to do with your code.</p>
+
+<h2>Unit vs integration</h2>
+<div class="cards">
+<div><span class="k">Unit</span><h3>One function, alone</h3><p><code>test_create_access_token</code> calls the function directly and decodes the result. Fast, pinpoints breakage.</p></div>
+<div><span class="k">Integration</span><h3>Pieces together</h3><p>A request through routing, Pydantic, the route, the DB and back. Catches wiring bugs.</p></div>
+</div>
+
+<h2>TestClient + fake dependencies</h2>
+<p><code>TestClient</code> calls your app in memory, no Uvicorn. Then <code>dependency_overrides</code> swaps the real DB and real login for test versions.</p>
+<script type="text/x-code" data-lang="python" data-label="test/utils.py">
+from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+
+SQLALCHEMY_DATABASE_URL = "sqlite:///./testdb.db"     # separate test DB!
+engine = create_engine(SQLALCHEMY_DATABASE_URL,
+                       connect_args={"check_same_thread": False},
+                       poolclass=StaticPool)
+TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base.metadata.create_all(bind=engine)
+
+def override_get_db():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+def override_get_current_user():
+    return {'username': 'codingwithrobytest', 'id': 1, 'user_role': 'admin'}
+
+client = TestClient(app)
+</script>
+<script type="text/x-code" data-lang="python" data-label="test/test_todos.py">
+from ..routers.todos import get_db, get_current_user
+from .utils import *
+
+app.dependency_overrides[get_db] = override_get_db                  # key = original function
+app.dependency_overrides[get_current_user] = override_get_current_user
+</script>
+<p>This isn't a security hole: overrides only exist while pytest runs. The deployed app never imports test code.</p>
+
+<h2>Arrange, act, assert</h2>
+<script type="text/x-code" data-lang="python">
+def test_create_todo(test_todo):                  # ARRANGE: fixture adds todo #1
+    request_data = {'title': 'New Todo!', 'description': 'New todo description',
+                    'priority': 5, 'complete': False}
+
+    response = client.post('/todo/', json=request_data)    # ACT
+
+    assert response.status_code == 201                     # ASSERT: HTTP layer
+    db = TestingSessionLocal()
+    model = db.query(Todos).filter(Todos.id == 2).first()
+    assert model.title == request_data['title']             # ASSERT: it really saved
+
+def test_read_one_not_found():
+    response = client.get("/todo/999")
+    assert response.status_code == 404
+    assert response.json() == {'detail': 'Todo not found.'}
+</script>
+<p>Test failure paths too. And check the body or DB, not just the status code. A 200 only proves nothing crashed.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>No teardown = flaky tests.</li>
+<li>Tests hitting your real DB can wipe your data. Always override get_db.</li>
+<li>Tests relying on an earlier test's leftovers break when order changes. Each test makes its own data.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>In a <code>yield</code> fixture, when does the code after yield run?</p><div class="opts"><button>Before the test</button><button data-ok>After the test, pass or fail</button><button>Only if the test passes</button></div><p class="why">That's the teardown slot. Same trick as get_db's finally block.</p></div>
+<div class="quiz"><p>What's the key in <code>app.dependency_overrides[...]</code>?</p><div class="opts"><button>A string name</button><button data-ok>The original function object, like get_db</button><button>The route path</button></div><p class="why">FastAPI looks up the dependency function in that dict before calling it.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Test that <code>GET /</code> returns <code>[]</code> when no todos exist.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+def test_read_all_empty():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json() == []
+</script><p>No fixture requested, so the cleaned DB is empty.</p></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Fixture <code>test_second_todo</code> with priority 1, complete True, with cleanup.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@pytest.fixture
+def test_second_todo():
+    todo = Todos(title="Second todo", description="Another test todo",
+                 priority=1, complete=True, owner_id=1)
+    db = TestingSessionLocal()
+    db.add(todo)
+    db.commit()
+    yield todo
+    with engine.connect() as connection:
+        connection.execute(text("DELETE FROM todos;"))
+        connection.commit()
+</script></div></details>
+</div>
+</article>
+
+<!-- ================= CH12 ================= -->
+<article class="view" id="v-ch12" hidden data-n="12" data-title="Full-Stack With Jinja2" data-part="Part 5 · Testing & full stack · Project 5" data-min="30">
+<div class="body">
+<h2>JSON API vs server-rendered page</h2>
+<div class="cards">
+<div><span class="k">JSON route</span><h3>Returns data</h3><p><code>[{"id": 1, ...}]</code>. Something else has to turn it into a page.</p></div>
+<div><span class="k">Page route</span><h3>Returns finished HTML</h3><p>Template + data, filled in on the server. Browser just paints it.</p></div>
+</div>
+<p>Project 5 keeps every JSON route from Project 4 and adds page routes on top. Same router, same DB, same auth.</p>
+<script type="text/x-code" data-lang="python" data-label="routers/todos.py">
+@router.get("/todo-page")
+async def render_todo_page(request: Request, db: db_dependency):
+    try:
+        user = await get_current_user(request.cookies.get('access_token'))
+        if user is None:
+            return redirect_to_login()
+        todos = db.query(Todos).filter(Todos.owner_id == user.get("id")).all()
+        return templates.TemplateResponse("todo.html",
+                                          {"request": request, "todos": todos, "user": user})
+    except:
+        return redirect_to_login()
+</script>
+
+<h2>Static files: CSS and JS</h2>
+<script type="text/x-code" data-lang="python" data-label="main.py">
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/static", StaticFiles(directory="TodoApp/static"), name="static")
+</script>
+<p>Anything under <code>/static/...</code> gets served straight off disk. In templates, <code>{{ url_for('static', path='/css/base.css') }}</code> builds the URL for you.</p>
+
+<h2>Templates</h2>
+<script type="text/x-code" data-lang="python">
+from fastapi.templating import Jinja2Templates
+templates = Jinja2Templates(directory="TodoApp/templates")
+
+@router.get("/login-page")
+def render_login_page(request: Request):
+    return templates.TemplateResponse("login.html", {"request": request})
+</script>
+<p class="note"><b>Version note:</b> newer FastAPI/Starlette prefers <code>templates.TemplateResponse(request, "login.html", {...})</code>, request first. The course style still works but may warn.</p>
+<p>In the HTML, <code>{{ }}</code> prints a value, <code>{% %}</code> is logic:</p>
+<script type="text/x-code" data-lang="markup" data-label="edit-todo.html">
+<input type="text" name="title" value="{{todo.title}}" required>
+
+<option {% if todo.priority == 1 %} selected="selected" {% endif %}>1</option>
+
+{% for todo in todos %}
+  <tr><td>{{loop.index}}</td><td>{{todo.title}}</td></tr>
+{% endfor %}
+</script>
+<p>The browser never sees Jinja syntax, only the final HTML.</p>
+
+<h2>Sharing a layout: include vs extends</h2>
+<div class="cards">
+<div><span class="k">{% include %}</span><h3>Paste it here</h3><p>What the course uses. Each page starts with <code>{% include 'layout.html' %}</code> then adds its own markup after.</p></div>
+<div><span class="k">{% extends %}</span><h3>Fill the slots</h3><p>The standard pattern. Child fills <code>{% block content %}</code> holes in the parent, so content lands in the middle.</p></div>
+</div>
+<script type="text/x-code" data-lang="markup" data-label="layout.html">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/base.css') }}">
+  <title>TodoApp</title>
+</head>
+<body>
+  {% include 'navbar.html' %}
+  {% block content %}{% endblock %}
+  <script src="{{ url_for('static', path='/js/base.js') }}" defer><\/script>
+</body>
+</html>
+</script>
+
+<h2>The login flow, end to end</h2>
+<ol class="flow">
+<li><b>Browser:</b> the login <code>&lt;form id="loginForm"&gt;</code> submits. <code>base.js</code> calls <code>event.preventDefault()</code> so no page reload.</li>
+<li><b>Browser:</b> JS packs username/password as form-encoded data (OAuth2 wants form data, not JSON) and <code>fetch</code>es <code>/auth/token</code>.</li>
+<li><b>Server:</b> <code>login_for_access_token</code> checks the password and returns a JWT. Same code as Project 4.</li>
+<li><b>Browser:</b> JS saves it: <code>document.cookie = "access_token=..."</code>.</li>
+<li><b>Browser:</b> redirect to <code>/todos/todo-page</code>. The server reads the cookie, checks it, renders the page.</li>
+</ol>
+<script type="text/x-code" data-lang="javascript" data-label="static/js/base.js">
+loginForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const payload = new URLSearchParams(new FormData(event.target));
+    const response = await fetch('/auth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: payload.toString()
+    });
+    if (response.ok) {
+        const data = await response.json();
+        logout();                                         // clear old cookies
+        document.cookie = `access_token=${data.access_token}; path=/`;
+        window.location.href = '/todos/todo-page';
+    }
+});
+
+// calling a JSON route from JS: send the cookie as a Bearer header
+await fetch('/todos/todo', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${getCookie('access_token')}`
+    },
+    body: JSON.stringify(payload)
+});
+</script>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="10" cy="18" r="1.5"/></svg><div><b>Why a Bearer header and not just the cookie?</b><p>So the JSON API stays exactly the same for everyone: browser JS, TestClient, a mobile app. Only page routes read the cookie directly.</p></div></div>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Forgot <code>"request": request</code> in the context? Errors, especially with <code>url_for</code>.</li>
+<li><code>directory="TodoApp/static"</code> only resolves if you run uvicorn from the folder above TodoApp. Wrong folder = broken CSS, no Python error.</li>
+<li>No <code>preventDefault()</code>? The browser reloads the page mid-fetch.</li>
+<li>Tokens expire in 20 min, so idle tabs bounce to login. That's on purpose.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>Why does login JS send <code>URLSearchParams</code> instead of JSON?</p><div class="opts"><button>JSON is slower</button><button data-ok>OAuth2PasswordRequestForm expects form-encoded data</button><button>Cookies need it</button></div><p class="why">The OAuth2 spec says the token endpoint takes form data.</p></div>
+<div class="quiz"><p>Which actually reads the cookie on <code>/todos/todo-page</code>?</p><div class="opts"><button data-ok>The route, via request.cookies.get('access_token')</button><button>OAuth2PasswordBearer</button><button>StaticFiles</button></div><p class="why">Page routes read the cookie by hand, then pass the token into get_current_user.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Wire <code>home.html</code> to <code>GET /home-page</code>.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="python">
+@router.get("/home-page")
+def render_home_page(request: Request):
+    return templates.TemplateResponse("home.html", {"request": request})
+</script></div></details>
+<details class="ex"><summary><span class="n">2</span><span>Show Pydantic's 422 messages to the user instead of a generic alert.</span><span class="sh">Solution</span></summary><div>
+<script type="text/x-code" data-lang="javascript">
+if (response.ok) {
+    form.reset();
+} else {
+    const err = await response.json();
+    const msg = Array.isArray(err.detail)
+        ? err.detail.map(e => e.msg).join('; ')    // 422: list of problems
+        : err.detail;                              // HTTPException: one string
+    alert(`Error: ${msg}`);
+}
+</script></div></details>
+</div>
+</article>
+
+<!-- ================= CH13 ================= -->
+<article class="view" id="v-ch13" hidden data-n="13" data-title="Git & GitHub" data-part="Part 6 · Shipping it" data-min="25">
+<div class="body">
+<h2>Git is the tool, GitHub is a host</h2>
+<p>Git tracks every change in a folder, offline, with full history on your machine. GitHub (or GitLab, Bitbucket) is a website that stores Git repos so you can back up and collaborate. You could use Git forever without GitHub. In practice you use both.</p>
+<script type="text/x-code" data-lang="bash">
+git --version                     # Mac: may prompt for Xcode tools. Or: brew install git
+git config --global user.name "Flash"
+git config --global user.email "you@example.com"
+</script>
+
+<h2>Three ideas everything sits on</h2>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><div><b>Mental model: packing a box</b><p>You don't ship the whole house. <code>git add</code> puts chosen items in the box (staging). <code>git commit</code> seals and ships it (a permanent snapshot). Changed ten files but only want three in this commit? Only add three.</p></div></div>
+<div class="cards">
+<div><span class="k">Repository</span><h3>A tracked folder</h3><p>Made with <code>git init</code>. History lives in the hidden <code>.git</code> folder.</p></div>
+<div><span class="k">Staging area</span><h3>The box</h3><p>What will go into the next commit.</p></div>
+<div><span class="k">Commit</span><h3>A checkpoint</h3><p>Snapshot + message. Jump back anytime.</p></div>
+</div>
+
+<h2>The everyday loop</h2>
+<script type="text/x-code" data-lang="bash">
+git init                      # once per project
+git status                    # run this constantly
+git add main.py               # stage one file
+git add .                     # stage everything changed
+git commit -m "Fix 500 error when todo id doesn't exist"
+git log --oneline             # compact history
+</script>
+<p>Commit messages should say <i>why</i>. "fix bug" helps nobody in six months.</p>
+
+<h2>.gitignore: before your first commit</h2>
+<script type="text/x-code" data-lang="bash" data-label=".gitignore">
+/fastapienv/
+venv/
+__pycache__/
+.env
+*.db
+.idea
+</script>
+<p>Venv and cache: huge, rebuildable, machine-specific. <code>.env</code>: secrets. Push a key to a public repo and bots find it within minutes. Deleting it in a later commit doesn't help, it's still in history.</p>
+
+<h2>Branches</h2>
+<script type="text/x-code" data-lang="bash">
+git checkout -b add-user-authentication   # new branch + switch (or: git switch -c ...)
+git branch                                # list, * marks current
+git checkout main                         # switch back (or: git switch main)
+git merge add-user-authentication         # bring the work into main
+</script>
+<p>Experiment freely on a branch. <code>main</code> stays working until you merge.</p>
+
+<h2>Merge conflicts are normal</h2>
+<p>Both branches changed the same lines differently. Git stops and asks you:</p>
+<script type="text/x-code" data-lang="python" data-label="main.py during a conflict">
+<<<<<<< HEAD
+return {"status": "Healthy"}
+=======
+return {"status": "OK", "version": 2}
+>>>>>>> add-user-authentication
+</script>
+<p>Top half is your branch, bottom is incoming. Keep what's right (or combine), delete all marker lines, then <code>git add main.py</code> and <code>git commit</code>. Not an error, just Git asking a human to decide.</p>
+
+<h2>Remotes</h2>
+<script type="text/x-code" data-lang="bash">
+git remote add origin https://github.com/yourname/todo-app.git
+git push -u origin main        # -u links them; afterwards just: git push
+git pull                       # grab others' new commits
+git clone https://github.com/someone/their-project.git   # join an existing project
+</script>
+<p>A <b>pull request</b> is GitHub's "please merge my branch" page, where teammates review and comment before it lands in main.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Committing secrets. They live in history forever unless you rewrite it.</li>
+<li>Adding to .gitignore after a file was committed doesn't untrack it. Use <code>git rm --cached file</code>.</li>
+<li>Vague messages make <code>git log</code> useless.</li>
+<li>Skipping <code>git status</code> before committing = surprise files.</li>
+<li>Working straight on main for everything.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>You edited 5 files and ran <code>git add main.py</code> then <code>git commit</code>. What's in the commit?</p><div class="opts"><button>All 5 files</button><button data-ok>Only main.py</button><button>Nothing, you need git push</button></div><p class="why">Only staged changes go in. That's the whole point of the staging area.</p></div>
+<div class="quiz"><p>You pushed <code>.env</code>, then deleted it in the next commit. Is the secret safe?</p><div class="opts"><button>Yes</button><button data-ok>No, it's in history. Rotate the secret.</button><button>Only if the repo is private</button></div><p class="why">Anyone can check out the old commit. Treat it as leaked.</p></div>
+</div>
+</div>
+</article>
+
+<!-- ================= CH14 ================= -->
+<article class="view" id="v-ch14" hidden data-n="14" data-title="Deployment" data-part="Part 6 · Shipping it" data-min="30">
+<div class="body">
+<h2>localhost is not real yet</h2>
+<p>Deploying = running your app on a machine that's always on, with a public address. Three new things to handle: the server needs your dependency list, your secrets come from its settings (not your code), and it needs the exact start command.</p>
+
+<h2>1. requirements.txt</h2>
+<script type="text/x-code" data-lang="bash" data-label="requirements.txt (course version)">
+bcrypt==4.0.1
+cryptography
+fastapi
+psycopg2-binary
+PyMySQL
+python-jose
+python-multipart
+SQLAlchemy
+uvicorn
+passlib
+pytest
+httpx
+pytest-asyncio
+aiofiles
+jinja2
+</script>
+<p>Unpinned packages can silently upgrade on the server and behave differently than what you tested. Pin everything for real projects:</p>
+<script type="text/x-code" data-lang="bash">
+pip freeze > requirements.txt     # inside the activated venv
+</script>
+
+<h2>2. The production start command</h2>
+<div class="url"><span class="b">uvicorn</span> <span class="c">main:app</span> <span class="d">--host 0.0.0.0</span> <span class="b">--port $PORT</span></div>
+<div class="legend"><span><i style="background:#8ff0c4"></i>accept outside connections</span><span><i style="background:#ffd76b"></i>port the platform assigns</span></div>
+<p>No <code>--reload</code> in production, it's dev-only overhead. Without <code>0.0.0.0</code> the app only listens to itself and looks "running" while unreachable. Some platforms also read a <code>Procfile</code>:</p>
+<script type="text/x-code" data-lang="bash" data-label="Procfile">
+web: uvicorn main:app --host 0.0.0.0 --port $PORT
+</script>
+
+<h2>Where to host</h2>
+<div class="tw"><table>
+<thead><tr><th>Platform</th><th>Good for</th><th>Tradeoff</th></tr></thead>
+<tbody>
+<tr><td><b>Render</b></td><td>First deploy. Dashboard, managed Postgres, auto-deploys on git push.</td><td>Free tier sleeps when idle and has limits. Check current ones.</td></tr>
+<tr><td><b>Railway</b></td><td>Very similar feel, simple GitHub hookup</td><td>Usage-based pricing</td></tr>
+<tr><td><b>Fly.io</b></td><td>More control, runs close to users</td><td>Own CLI and config. Good second platform.</td></tr>
+</tbody></table></div>
+
+<h2>Render, step by step</h2>
+<ol class="flow">
+<li><b>Push to GitHub</b> with .gitignore covering venv, __pycache__ and .env.</li>
+<li><b>New Web Service</b> on Render, connect GitHub, pick the repo.</li>
+<li><b>Build command:</b> <code>pip install -r requirements.txt</code></li>
+<li><b>Start command:</b> <code>uvicorn main:app --host 0.0.0.0 --port $PORT</code>. App in a subfolder? <code>uvicorn TodoApp.main:app ...</code> and set Root Directory to match.</li>
+<li><b>Environment:</b> add <code>SECRET_KEY</code> and <code>DATABASE_URL</code> as key/values. Never in code.</li>
+<li><b>Hit your URL:</b> <code>https://yourapp.onrender.com/healthy</code>.</li>
+</ol>
+
+<h2>Production Postgres</h2>
+<p>Render's disk is ephemeral: a SQLite file gets wiped on restart. Create a PostgreSQL instance in the dashboard, copy its connection string into <code>DATABASE_URL</code>, and read it in code:</p>
+<script type="text/x-code" data-lang="python" data-label="database.py">
+import os
+from sqlalchemy import create_engine
+
+SQLALCHEMY_DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./todosapp.db")
+
+# some hosts hand out postgres:// but SQLAlchemy 2.x needs postgresql://
+if SQLALCHEMY_DATABASE_URL.startswith("postgres://"):
+    SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+connect_args = {"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=connect_args)
+</script>
+<div class="mm"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5"/><path d="M18 3v4h-4M6 21v-4h4"/></svg><div><b>The habit to keep</b><p>Environment-driven config. Same code runs SQLite on your laptop and Postgres in prod. Only the environment changes.</p></div></div>
+<p>On first boot, <code>create_all</code> (or your Alembic migrations) builds the tables in the new DB.</p>
+
+<div class="watch"><h2>Watch out</h2><ul>
+<li>Secrets hardcoded in main.py or database.py.</li>
+<li><code>--port 8000</code> hardcoded. Use <code>$PORT</code>.</li>
+<li>Missing or unpinned packages: works locally, breaks deployed.</li>
+<li>Expecting SQLite to persist on Render.</li>
+<li>Forgetting <code>--host 0.0.0.0</code>.</li>
+</ul></div>
+
+<div class="quizw"><h2>Quick check</h2><p>Tap an answer.</p>
+<div class="quiz"><p>Logs say Uvicorn is running but the URL won't load. First suspect?</p><div class="opts"><button data-ok>Missing --host 0.0.0.0, or a hardcoded port</button><button>Too many requirements</button><button>Pydantic version</button></div><p class="why">Without 0.0.0.0 it only listens to localhost. Without $PORT it listens on the wrong door.</p></div>
+<div class="quiz"><p>How do you prove data persists in Postgres and not a wiped file?</p><div class="opts"><button>Check the logs</button><button data-ok>Create a record, manually redeploy, see if it's still there</button><button>Run pytest</button></div><p class="why">A redeploy wipes the disk. If the record survives, it's in the real DB.</p></div>
+</div>
+
+<h2>Try it</h2>
+<details class="ex"><summary><span class="n">1</span><span>Deploy a tiny FastAPI app with just <code>/healthy</code> to Render.</span><span class="sh">Checklist</span></summary><div>
+<script type="text/x-code" data-lang="python" data-label="main.py">
+from fastapi import FastAPI
+app = FastAPI()
+
+@app.get("/healthy")
+def health_check():
+    return {"status": "Healthy"}
+</script><p>requirements.txt with <code>fastapi</code> and <code>uvicorn</code>, push, New Web Service, build and start commands from above. Build log should end on your uvicorn line.</p></div></details>
+</div>
+</article>
+
+<!-- ================= CHEAT SHEET ================= -->
+<section class="view" id="v-cheat" hidden>
+<div class="chead"><div class="big">&#9889;</div><div class="pt">Everything on one page</div><h1>Cheat sheet</h1><p class="one">The stuff you'll look up over and over. Status codes, commands, and a full app skeleton you can copy and run.</p></div>
+<div class="body">
+<h2>Status codes</h2>
+<div class="tw"><table>
+<thead><tr><th>Code</th><th>Meaning</th><th>Typical spot</th></tr></thead>
+<tbody>
+<tr><td><b>200</b></td><td>OK</td><td>GET returned data</td></tr>
+<tr><td><b>201</b></td><td>Created</td><td>POST made a row</td></tr>
+<tr><td><b>204</b></td><td>No content</td><td>PUT / DELETE worked</td></tr>
+<tr><td><b>400</b></td><td>Bad request</td><td>Business rule broken</td></tr>
+<tr><td><b>401</b></td><td>Unauthorized</td><td>No / bad / expired token</td></tr>
+<tr><td><b>403</b></td><td>Forbidden</td><td>Logged in, wrong role</td></tr>
+<tr><td><b>404</b></td><td>Not found</td><td>No such row, or not yours</td></tr>
+<tr><td><b>422</b></td><td>Unprocessable</td><td>Pydantic validation failed</td></tr>
+<tr><td><b>500</b></td><td>Server error</td><td>Your code crashed</td></tr>
+</tbody></table></div>
+
+<h2>Commands</h2>
+<div class="tw"><table>
+<thead><tr><th>What</th><th>Command</th></tr></thead>
+<tbody>
+<tr><td>Make venv</td><td><code>python3 -m venv venv</code></td></tr>
+<tr><td>Activate (Mac)</td><td><code>source venv/bin/activate</code></td></tr>
+<tr><td>Run dev server</td><td><code>uvicorn main:app --reload</code></td></tr>
+<tr><td>Run in prod</td><td><code>uvicorn main:app --host 0.0.0.0 --port $PORT</code></td></tr>
+<tr><td>Freeze deps</td><td><code>pip freeze &gt; requirements.txt</code></td></tr>
+<tr><td>New migration</td><td><code>alembic revision -m "msg"</code></td></tr>
+<tr><td>Apply migrations</td><td><code>alembic upgrade head</code></td></tr>
+<tr><td>Undo one</td><td><code>alembic downgrade -1</code></td></tr>
+<tr><td>Run tests</td><td><code>pytest -v</code></td></tr>
+<tr><td>Save work</td><td><code>git add . &amp;&amp; git commit -m "why"</code></td></tr>
+<tr><td>New branch</td><td><code>git checkout -b name</code></td></tr>
+</tbody></table></div>
+
+<h2>Which param thing do I use?</h2>
+<div class="tw"><table>
+<thead><tr><th>Data comes from</th><th>Declare</th><th>Add rules with</th></tr></thead>
+<tbody>
+<tr><td>URL path <code>/todo/5</code></td><td><code>todo_id: int</code> + <code>{todo_id}</code> in path</td><td><code>Path(gt=0)</code></td></tr>
+<tr><td>Query <code>?rating=5</code></td><td><code>rating: int</code>, not in path</td><td><code>Query(gt=0, lt=6)</code></td></tr>
+<tr><td>JSON body</td><td><code>body: SomeModel</code></td><td><code>Field(...)</code> inside the model</td></tr>
+<tr><td>Login form</td><td><code>Annotated[OAuth2PasswordRequestForm, Depends()]</code></td><td>n/a</td></tr>
+<tr><td>DB session</td><td><code>db: db_dependency</code></td><td><code>Depends(get_db)</code></td></tr>
+<tr><td>Current user</td><td><code>user: user_dependency</code></td><td><code>Depends(get_current_user)</code></td></tr>
+</tbody></table></div>
+
+<h2>Full app skeleton</h2>
+<p>Four files, a working todo API with a DB. Run <code>pip install fastapi uvicorn sqlalchemy</code> then <code>uvicorn main:app --reload</code>.</p>
+<script type="text/x-code" data-lang="python" data-label="database.py">
+import os
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+
+URL = os.environ.get("DATABASE_URL", "sqlite:///./app.db")
+args = {"check_same_thread": False} if URL.startswith("sqlite") else {}
+engine = create_engine(URL, connect_args=args)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+</script>
+<script type="text/x-code" data-lang="python" data-label="models.py">
+from sqlalchemy import Column, Integer, String, Boolean
+from database import Base
+
+class Todo(Base):
+    __tablename__ = "todos"
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String)
+    priority = Column(Integer)
+    complete = Column(Boolean, default=False)
+</script>
+<script type="text/x-code" data-lang="python" data-label="routers/todos.py">
+from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, Path
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from starlette import status
+from database import SessionLocal
+from models import Todo
+
+router = APIRouter(prefix="/todos", tags=["todos"])
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+db_dep = Annotated[Session, Depends(get_db)]
+
+class TodoRequest(BaseModel):
+    title: str = Field(min_length=3)
+    priority: int = Field(gt=0, lt=6)
+    complete: bool = False
+
+@router.get("/", status_code=status.HTTP_200_OK)
+def read_all(db: db_dep):
+    return db.query(Todo).all()
+
+@router.get("/{todo_id}", status_code=status.HTTP_200_OK)
+def read_one(db: db_dep, todo_id: int = Path(gt=0)):
+    todo = db.query(Todo).filter(Todo.id == todo_id).first()
+    if todo is None:
+        raise HTTPException(status_code=404, detail="Todo not found.")
+    return todo
+
+@router.post("/", status_code=status.HTTP_201_CREATED)
+def create(db: db_dep, body: TodoRequest):
+    db.add(Todo(**body.model_dump()))
+    db.commit()
+
+@router.put("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
+def update(db: db_dep, body: TodoRequest, todo_id: int = Path(gt=0)):
+    todo = db.query(Todo).filter(Todo.id == todo_id).first()
+    if todo is None:
+        raise HTTPException(status_code=404, detail="Todo not found.")
+    for k, v in body.model_dump().items():
+        setattr(todo, k, v)
+    db.commit()
+
+@router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete(db: db_dep, todo_id: int = Path(gt=0)):
+    todo = db.query(Todo).filter(Todo.id == todo_id).first()
+    if todo is None:
+        raise HTTPException(status_code=404, detail="Todo not found.")
+    db.delete(todo)
+    db.commit()
+</script>
+<script type="text/x-code" data-lang="python" data-label="main.py">
+from fastapi import FastAPI
+import models
+from database import engine
+from routers import todos
+
+app = FastAPI()
+models.Base.metadata.create_all(bind=engine)
+app.include_router(todos.router)
+
+@app.get("/healthy")
+def health():
+    return {"status": "Healthy"}
+</script>
+<p>Next step from here: add the Users model, auth router and <code>user_dependency</code> from stop 8, then filter every query by <code>owner_id</code>.</p>
+</div>
+</section>
+
+<div class="body" id="pn-wrap" style="padding-top:0"></div>
+</main>
+</div>
+
+<script>
+window.Prism = window.Prism || {}; window.Prism.manual = true;
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script>
+{
+const KEY = 'fapi-guide-v1';
+const one = {
+  1:"Every route you'll ever write is just a Python function: data in as arguments, data out as a return value. Dicts are JSON.",
+  2:"Pydantic models, SQLAlchemy tables and the FastAPI app itself are all classes. Know classes and the magic stops being magic.",
+  3:"FastAPI decides what happens to a request, Uvicorn actually receives it, and /docs lets you test everything for free.",
+  4:"GET reads, POST creates, PUT updates, DELETE removes. Path params pick which thing, query params filter.",
+  5:"Describe valid data once as a Pydantic model and FastAPI rejects garbage with a 422 before your code ever runs.",
+  6:"engine connects, SessionLocal makes workspaces, Base registers your model classes as tables. APIRouter keeps files tidy.",
+  7:"Depends(get_db) gives every request its own fresh session. Filter by owner_id, and nothing saves until db.commit().",
+  8:"Hash passwords with bcrypt, hand out a signed JWT at login, and let a Depends(get_current_user) guard every protected route.",
+  9:"SQLite is a file, so it can't handle real traffic. Swap the connection URL and install a driver, and the rest of your code doesn't change.",
+  10:"Migrations change a live database one tracked, reversible step at a time, so real user data survives schema changes.",
+  11:"TestClient calls your app in memory, and dependency_overrides swaps in a test DB and a fake user. Arrange, act, assert.",
+  12:"One app, two layers: JSON routes as before, plus routes that fill Jinja2 templates. JS logs in, stores the JWT in a cookie.",
+  13:"add puts changes in the box, commit seals it, branches let you experiment, and .gitignore keeps secrets out forever.",
+  14:"Pin your requirements, start with --host 0.0.0.0 --port $PORT, keep secrets in env vars, and use real Postgres."
+};
+const desc = {1:"variables, dicts = JSON, functions",2:"classes, inheritance, composition",3:"venv, first app, /docs",4:"GET/POST/PUT/DELETE, path vs query",5:"models, Field(), status codes",6:"SQLAlchemy, models, APIRouter",7:"get_db, queries, commit",8:"bcrypt, OAuth2, JWT, roles",9:"Postgres, MySQL, drivers",10:"upgrade, downgrade, revisions",11:"fixtures, TestClient, overrides",12:"templates, static files, cookies",13:"commit, branch, merge, push",14:"Render, env vars, Postgres"};
+
+const arts = [...document.querySelectorAll('article.view')];
+const ch = arts.map(a => ({n:+a.dataset.n, title:a.dataset.title, part:a.dataset.part, min:a.dataset.min}));
+const partName = p => p.split(' · ').slice(0,2).join(' · ');
+
+let done = {};
+try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) { done = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch(e) {} };
+
+/* code blocks */
+const langName = {python:'Python', bash:'Terminal', sql:'SQL', markup:'HTML / Jinja', javascript:'JavaScript', json:'JSON'};
+document.querySelectorAll('script[type="text/x-code"]').forEach(s => {
+  let txt = s.textContent.replace(/^\n/, '').replace(/\s+$/, '').replace(/<\\\/script>/g, '</' + 'script>');
+  const lang = s.dataset.lang || 'python';
+  const wrap = document.createElement('div'); wrap.className = 'cb';
+  const bar = document.createElement('div'); bar.className = 'bar';
+  const lab = document.createElement('span'); lab.textContent = s.dataset.label || langName[lang] || lang;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Copy';
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied'; }
+    catch(e) { btn.textContent = 'Select + copy'; const r = document.createRange(); r.selectNodeContents(code); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    setTimeout(() => btn.textContent = 'Copy', 1600);
+  });
+  bar.append(lab, btn);
+  const pre = document.createElement('pre'); const code = document.createElement('code');
+  code.className = 'language-' + lang; code.textContent = txt;
+  pre.append(code); wrap.append(bar, pre);
+  s.replaceWith(wrap);
+});
+try { if (window.Prism && Prism.highlightElement) document.querySelectorAll('.cb code').forEach(c => Prism.highlightElement(c)); } catch(e) {}
+
+/* chapter headers */
+arts.forEach(a => {
+  const n = +a.dataset.n;
+  const h = document.createElement('div'); h.className = 'chead';
+  h.innerHTML = `<div class="big">${n}</div><div class="pt">${a.dataset.part}</div><h1>${a.dataset.title}</h1>
+    <p class="one">${one[n]}</p>
+    <div class="meta"><button class="donebtn" type="button" data-done="${n}">Mark as done</button><span class="chip">About ${a.dataset.min} min</span><span class="chip">${a.querySelectorAll('.quiz').length} quiz questions</span><span class="chip">${a.querySelectorAll('.ex').length} drills</span></div>`;
+  a.prepend(h);
+});
+
+/* side nav + map */
+const sideEl = document.getElementById('sidenav');
+const mapEl = document.getElementById('map');
+function renderNav(cur) {
+  let html = '', last = '';
+  ch.forEach(c => {
+    const p = partName(c.part).split(' · ')[1];
+    if (p !== last) { html += `<div class="part">${p}</div>`; last = p; }
+    html += `<a class="stn ${done[c.n] ? 'done' : ''} ${cur === c.n ? 'here' : ''}" href="#ch${c.n}"${cur === c.n ? ' aria-current="page"' : ''}><span class="dot">${done[c.n] ? '&#10003;' : c.n}</span><span class="t">${c.title}</span></a>`;
+  });
+  sideEl.innerHTML = html;
+  const groups = {};
+  ch.forEach(c => { const p = partName(c.part); (groups[p] = groups[p] || []).push(c); });
+  mapEl.innerHTML = Object.entries(groups).map(([p, list]) => `<div class="lane"><h3>${p}</h3>${list.map(c => `<a href="#ch${c.n}" class="${done[c.n] ? 'done' : ''}"><span class="n">${done[c.n] ? '&#10003;' : c.n}</span><span><strong>${c.title}</strong><span class="d">${desc[c.n]}</span></span></a>`).join('')}</div>`).join('');
+  const count = Object.values(done).filter(Boolean).length;
+  document.getElementById('meterbar').style.width = (count / ch.length * 100) + '%';
+  document.getElementById('metertxt').textContent = `${count} of ${ch.length}`;
+  const next = ch.find(c => !done[c.n]);
+  const cont = document.getElementById('continue');
+  if (!next) { cont.textContent = 'All 14 done. Open the cheat sheet'; cont.href = '#cheat'; }
+  else { cont.textContent = count ? `Continue at stop ${next.n}: ${next.title}` : 'Start at stop 1'; cont.href = '#ch' + next.n; }
+  document.querySelectorAll('[data-done]').forEach(b => { const on = !!done[b.dataset.done]; b.setAttribute('aria-pressed', on); b.textContent = on ? 'Done ✓' : 'Mark as done'; });
+  if (cur) { const here = sideEl.querySelector('.here'); if (here && innerWidth < 980) here.scrollIntoView({block:'nearest', inline:'center'}); }
+}
+
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-done]');
+  if (d) { const n = d.dataset.done; done[n] = !done[n]; save(); renderNav(+n); return; }
+  const o = e.target.closest('.opts button');
+  if (o && !o.disabled) {
+    const q = o.closest('.quiz');
+    const btns = [...q.querySelectorAll('.opts button')];
+    btns.forEach(b => { b.disabled = true; if (b.hasAttribute('data-ok')) b.classList.add('ok'); });
+    if (!o.hasAttribute('data-ok')) o.classList.add('no');
+    q.classList.add('answered');
+    const why = q.querySelector('.why');
+    if (why && !why.dataset.p) { why.dataset.p = 1; why.insertAdjacentText('afterbegin', o.hasAttribute('data-ok') ? 'Nice. ' : 'Not quite. '); }
+  }
+});
+
+/* router */
+const pn = document.getElementById('pn-wrap');
+function route() {
+  const h = (location.hash || '#home').slice(1);
+  let id = 'home', cur = 0;
+  const m = /^ch(\d+)$/.exec(h);
+  if (m && +m[1] >= 1 && +m[1] <= ch.length) { id = 'ch' + m[1]; cur = +m[1]; }
+  else if (h === 'cheat') id = 'cheat';
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + id);
+  document.querySelectorAll('[data-nav]').forEach(a => a.toggleAttribute('aria-current', a.dataset.nav === id));
+  if (cur) {
+    const p = ch[cur - 2], n = ch[cur];
+    pn.innerHTML = `<div class="pn">${p ? `<a href="#ch${p.n}"><small>Previous</small><strong>${p.n}. ${p.title}</strong></a>` : ''}${n ? `<a class="nx" href="#ch${n.n}"><small>Next stop</small><strong>${n.n}. ${n.title}</strong></a>` : `<a class="nx" href="#cheat"><small>Finish line</small><strong>Cheat sheet</strong></a>`}</div>`;
+  } else pn.innerHTML = '';
+  renderNav(cur);
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const m = /^#ch(\d+)$/.exec(location.hash); if (!m) return;
+  const n = +m[1];
+  if (e.key === 'ArrowRight' && n < ch.length) location.hash = 'ch' + (n + 1);
+  if (e.key === 'ArrowLeft' && n > 1) location.hash = 'ch' + (n - 1);
+});
+route();
+
+/* request simulator */
+const sts = [...document.querySelectorAll('.st')];
+const pkt = document.getElementById('pkt');
+const track = document.getElementById('track');
+const verdict = document.getElementById('verdict');
+const S = {
+  happy:{stop:-1, code:201, title:'Created. It made it all the way.', text:'Uvicorn caught it, the router matched <code>POST /todos/todo</code>, the token checked out, Pydantic liked the body, and <code>db.commit()</code> saved the row.', ch:7},
+  bad:{stop:4, code:422, title:'Pydantic bounced it.', text:'<code>title</code> needs <code>min_length=3</code>. FastAPI replies with a detail list explaining exactly which rule broke. Your route function never ran.', ch:5},
+  noauth:{stop:3, code:401, title:'No token, no entry.', text:'<code>OAuth2PasswordBearer</code> found no <code>Authorization: Bearer</code> header, so <code>get_current_user</code> never even got a token to check.', ch:8},
+  missing:{stop:5, code:404, title:'Not found (or not yours).', text:'The query filtered by <code>id</code> AND <code>owner_id</code>, <code>.first()</code> came back <code>None</code>, so the route raised <code>HTTPException(404)</code>. Same answer whether it doesn’t exist or belongs to someone else.', ch:7},
+  typo:{stop:2, code:404, title:'No route matches.', text:'FastAPI checked every registered path and method. Nothing matched <code>/todoz</code>, so it auto-replies <code>{"detail": "Not Found"}</code>.', ch:4}
+};
+let timer = null;
+function placePkt(i) {
+  const r = sts[i].querySelector('.ring').getBoundingClientRect(), t = track.getBoundingClientRect();
+  pkt.style.left = (r.left - t.left + r.width / 2 - 9) + 'px';
+  pkt.style.top = (r.top - t.top + r.height / 2 - 9) + 'px';
+}
+function paint(s, upto) {
+  sts.forEach((el, i) => {
+    el.classList.remove('pass', 'fail', 'idle');
+    if (i > upto) el.classList.add('idle');
+    else if (i === s.stop) el.classList.add('fail');
+    else el.classList.add('pass');
+  });
+}
+function showVerdict(s) {
+  verdict.className = 'verdict' + (s.code >= 400 ? ' bad' : '');
+  verdict.innerHTML = `<div class="code">${s.code}</div><h3>${s.title}</h3><p>${s.text} See <a href="#ch${s.ch}">stop ${s.ch}</a>.</p>`;
+}
+function run(key, animate) {
+  const s = S[key]; clearInterval(timer);
+  const end = s.stop < 0 ? sts.length - 1 : s.stop;
+  if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(s, end); placePkt(end); showVerdict(s); return; }
+  let i = 0; paint(s, -1); sts.forEach(el => el.classList.add('idle')); placePkt(0);
+  verdict.className = 'verdict'; verdict.innerHTML = '<div class="code">&hellip;</div><h3>In flight</h3><p>Watch where it stops.</p>';
+  timer = setInterval(() => { paint(s, i); placePkt(i); if (i >= end) { clearInterval(timer); showVerdict(s); } i++; }, 430);
+}
+let current = 'happy';
+document.getElementById('ctl').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]'); if (!b) return;
+  current = b.dataset.s;
+  document.querySelectorAll('#ctl button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  run(current, true);
+});
+const simRO = new ResizeObserver(() => { if (!timer || true) { const s = S[current]; placePkt(s.stop < 0 ? sts.length - 1 : s.stop); } });
+simRO.observe(track);
+run('happy', false);
+}
+</script>
+</body>
+</html>
